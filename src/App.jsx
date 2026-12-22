@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { COLORS, RATIOS, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { COLORS, MAGENTA, RATIOS, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STATES } from "./states.js";
 import Timeline from "./Timeline.jsx";
 
@@ -84,7 +84,10 @@ export default function App() {
   const set = (key, value) => setSettings((s) => ({ ...s, [key]: value }));
 
   const chooseState = (state) => {
-    setSettings((s) => ({ ...s, ...STATES[state].look, state }));
+    setSettings((s) => {
+      const graphColors = s.bg === STATES[s.state].colors.bg;
+      return { ...s, ...(graphColors && STATES[state].colors), loop: STATES[state].loop, state };
+    });
     renderer.current?.seek(0);
   };
 
@@ -166,7 +169,7 @@ export default function App() {
                 <label key={key} className="slider">
                   <span>{label}</span>
                   <input type="range" min={min} max={max} step={step} value={settings[key]}
-                    disabled={(!!media && (key === "bands" || key === "core")) || (key === "strain" && !STATES[settings.state].strainType)}
+                    disabled={(!!media && ["bands", "core", "flips"].includes(key)) || (key === "strain" && !STATES[settings.state].strainType)}
                     onChange={(e) => set(key, +e.target.value)} />
                   <output>{settings[key]}{key === "loop" && "s"}</output>
                 </label>
@@ -177,6 +180,12 @@ export default function App() {
 
           <section>
             <h2>Colour</h2>
+            <div className="segments">
+              {[["Magenta", MAGENTA], ["Graph colours", STATES[settings.state].colors]].map(([name, colors]) => (
+                <button key={name} aria-pressed={Object.keys(COLORS).every((k) => settings[k] === colors[k])}
+                  onClick={() => setSettings((s) => ({ ...s, ...colors }))}>{name}</button>
+              ))}
+            </div>
             <div className="colors">
               {Object.entries(COLORS).map(([key, label]) => (
                 <label key={key}>

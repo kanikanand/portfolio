@@ -2,7 +2,7 @@
 
 A React and WebGL tool that turns three dopamine states into motion.
 Each stimulus starts at the centre of the grid and travels outwards, and the
-columns bend into the shape of its response curve.
+columns meander in the shape of its response curve.
 
 - **Stacking:** stimuli come faster and faster, and the grid starts to shake
 - **Fried:** each response is weaker, and the dots shrink and lose colour

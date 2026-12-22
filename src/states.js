@@ -27,21 +27,24 @@ export const STATES = {
     events: stacking, shape: parabola,
     strainType: "agitation",             // the shorter the gap, the more the grid shakes
     strain: (i, ev) => (i === 0 ? 0 : 1 - (ev[i][0] - ev[i - 1][0] - 0.046) / 0.127),
-    look: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", loop: 10 },
+    loop: 10,
+    colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc" },
   },
   fried: {
     number: "02", name: "Fried", note: "Repeated stimulation, diminishing response",
     events: fried, shape: parabola,
     strainType: "drain",                 // the weaker the response, the more dots shrink and grey out
     strain: (i, ev) => 1 - ev[i][1] / ev[0][1],
-    look: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", loop: 10 },
+    loop: 10,
+    colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6" },
   },
   grounded: {
     number: "03", name: "Grounded", note: "Variable responses to spaced experiences",
     events: grounded, shape: swell,
     strainType: null,                    // always returns to baseline
     strain: () => 0,
-    look: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", loop: 14 },
+    loop: 14,
+    colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee" },
   },
 };
 

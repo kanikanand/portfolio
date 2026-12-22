@@ -16,7 +16,7 @@ export default function Timeline({ stateKey, playhead, onSeek }) {
   }, [state]);
 
   return (
-    <div className="timeline" style={{ "--curve": state.look.bg }}>
+    <div className="timeline" style={{ "--curve": state.colors.bg }}>
       <svg viewBox={`0 0 ${W} 106`} aria-hidden="true">
         {[0, 1, 2, 3].map((i) => <line key={i} className="grid" x2={W} y1={BASE - i * UNIT / 3} y2={BASE - i * UNIT / 3} />)}
         <path className="curve" d={path} />
