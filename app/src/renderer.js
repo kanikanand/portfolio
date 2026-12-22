@@ -77,6 +77,9 @@ export function createRenderer(canvas, getState, onPhase) {
     const { settings, mode } = getState();
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings.state);
+    const { ripples, wave } = STATES[settings.state];
+    gl.uniform1i(loc("uKind"), wave ? 0 : ripples ? 2 : 1);
+    if (ripples) gl.uniform2fv(loc("uRipples"), STATES[settings.state].ripples(phase).flat());
     gl.uniform1f(loc("uSpeed"), STATES[settings.state].speed);
     gl.uniform1f(loc("uDetail"), STATES[settings.state].detail);
     gl.viewport(0, 0, width, height);

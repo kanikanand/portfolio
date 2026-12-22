@@ -2,11 +2,12 @@
 // loop and amplitude 1 is the top gridline. Spacing and amplitude are artistic
 // choices, not experimental values.
 //
-// The image is built from up to 12 layers of motion. Each state decides how its
-// stimuli switch those layers on:
-//   Stacking   every stimulus adds a layer that stays
-//   Fried      every layer is already on, and each stimulus only adds overload
-//   Grounded   a stimulus wakes a few layers, which then fade back to nothing
+// Each state applies its graph to the image in its own way:
+//   Stacking   the graph runs up the canvas. Its highs appear one by one, far
+//              apart at the bottom and crowded at the top, and they all stay.
+//   Fried      every layer of motion runs everywhere, and each stimulus only
+//              adds overload
+//   Grounded   each stimulus is a stone dropped in still water
 export const LAYERS = 12;
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -33,11 +34,19 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 //   chaos    broken symmetry, twitching, receptors and accent colour
 export const STATES = {
   stacking: {
-    number: "01", name: "Stacking", note: "Starts simple. Every hit adds a layer that stays.",
+    number: "01", name: "Stacking", note: "Hits pile up the canvas, closer and closer.",
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
       .map((t) => [t, 0.67, 0.022, 0.022]),
     shape: parabola,
     loop: 14, speed: 1, detail: 1,
+    // 1 at every high and 0 halfway between two, however far apart they are
+    wave(t) {
+      const times = this.events.map(([peak]) => peak);
+      const next = times.findIndex((time) => time > t);
+      if (next === 0) return swell((times[0] - t) / times[0]);
+      if (next === -1) return swell((t - times.at(-1)) / (1 - times.at(-1)));
+      return (1 + Math.cos((2 * Math.PI * (t - times[next - 1])) / (times[next] - times[next - 1]))) / 2;
+    },
     layersAt(t) {
       const weights = this.events.map((e) => hold(e, t));
       const load = mean(weights);
@@ -58,7 +67,7 @@ export const STATES = {
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
   grounded: {
-    number: "03", name: "Grounded", note: "A spurt, then back to balance.",
+    number: "03", name: "Grounded", note: "A stone in water. It spreads, then settles.",
     events: [
       [0.103, 1.217, 0.045, 0.092],
       [0.355, 0.75, 0.051, 0.092],
@@ -67,11 +76,14 @@ export const STATES = {
     ],
     shape: swell,
     loop: 16, speed: 1, detail: 1,
-    layersAt(t) {
-      // Each spurt wakes its own pair of layers, so no two look the same
-      const spurts = this.events.map((e) => pulse(e, this.shape, t));
-      const weights = layers((k) => (k < 8 ? clamp(spurts[k % 4] * (k < 4 ? 0.9 : 0.6)) : 0));
-      return { weights, fine: 0.12 * clamp(Math.max(...spurts)), chaos: 0 };
+    layersAt: () => ({ weights: layers(() => 0), fine: 0, chaos: 0 }),
+    // [age, strength] of the ripple from each stimulus. Ages wrap around the
+    // loop, and each ripple has faded before the next stone lands.
+    ripples(t) {
+      return this.events.map(([peak, amp, rise]) => {
+        const age = (((t - peak + rise) % 1) + 1) % 1;
+        return [age, amp * smooth(0, rise, age) * (1 - smooth(0.12, 0.25, age))];
+      });
     },
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
@@ -81,6 +93,7 @@ export const response = (state, t) => Math.max(...state.events.map((e) => pulse(
 
 // 0..1, for the fill behind the graph
 export function complexity(state, t) {
+  if (state.ripples) return 0.35 * Math.max(...state.ripples(t).map(([, strength]) => strength));
   const amount = ({ weights, fine, chaos }) => 0.4 * mean(weights) + 0.3 * fine + 0.3 * chaos;
   const now = amount(state.layersAt(t)), start = amount(state.layersAt(0));
   return now + (start - now) * letGo(t);
@@ -89,14 +102,14 @@ export function complexity(state, t) {
 export const CURVE_SAMPLES = 1024;
 export const CURVE_ROWS = 1 + LAYERS / 4;
 
-// Lookup texture for the shader. Row 0 is [response, fine, chaos, 0] and the
+// Lookup texture for the shader. Row 0 is [response, fine, chaos, wave] and the
 // other rows hold the layer weights, four to a pixel.
 export function curveData(state) {
   const data = new Float32Array(CURVE_SAMPLES * CURVE_ROWS * 4);
   for (let i = 0; i < CURVE_SAMPLES; i++) {
     const t = (i + 0.5) / CURVE_SAMPLES;
     const { weights, fine, chaos } = state.layersAt(t);
-    [response(state, t), fine, chaos, 0, ...weights].forEach((value, n) => {
+    [response(state, t), fine, chaos, state.wave?.(t) ?? 0, ...weights].forEach((value, n) => {
       data[(Math.floor(n / 4) * CURVE_SAMPLES + i) * 4 + (n % 4)] = value;
     });
   }
