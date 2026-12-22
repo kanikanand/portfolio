@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SHAPES, SHINY, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STATES } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
@@ -145,15 +145,6 @@ export default function App() {
           <Timeline stateKey={settings.state} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
-            <h2>Shape</h2>
-            <div className="shapes">
-              {Object.entries(SHAPES).map(([key, label]) => (
-                <button key={key} aria-pressed={settings.shape === key} onClick={() => set("shape", key)}>{label}</button>
-              ))}
-            </div>
-          </section>
-
-          <section>
             <h2>Colours</h2>
             <div className="palettes">
               {Object.entries({ ...PALETTES, Graph: STATES[settings.state].colors }).map(([name, colors]) => (
@@ -200,7 +191,7 @@ export default function App() {
                 <label key={key} className="slider">
                   <span>{label}</span>
                   <input type="range" min={min} max={max} step={step} value={settings[key]}
-                    disabled={(!!media && ["bands", "core"].includes(key)) || (key === "shine" && !SHINY.includes(settings.shape))}
+                    disabled={!!media && ["bands", "core"].includes(key)}
                     onChange={(e) => set(key, +e.target.value)} />
                   <output>{settings[key]}{key === "loop" && "s"}</output>
                 </label>

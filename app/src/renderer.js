@@ -1,8 +1,8 @@
 import { FRAG, VERT } from "./shaders.js";
-import { CANVAS, SHAPES } from "./settings.js";
+import { CANVAS } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, STATES, curveData, letGo } from "./states.js";
 
-const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade"];
+const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Bands", "Core", "Fade"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -86,7 +86,6 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
     gl.uniform1i(loc("uMode"), media ? mode : 0);
-    gl.uniform1i(loc("uShape"), Object.keys(SHAPES).indexOf(settings.shape));
     gl.uniform1f(loc("uPhase"), phase);
     gl.uniform1f(loc("uLetGo"), letGo(phase));
     for (const name of FLOATS) gl.uniform1f(loc("u" + name), settings[name.toLowerCase()]);

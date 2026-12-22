@@ -8,11 +8,10 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade;
+uniform float uCols, uRows, uPinch, uSize, uBands, uCore, uFade;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform vec2 uRipples[4];           // age and strength
 uniform int uKind;                  // 0 stacking, 1 fried, 2 grounded
-uniform int uShape;                 // 0 circle, 1 rib, 2 capsule, 3 block, 4 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
@@ -195,7 +194,6 @@ void main() {
     if (pick < fine * 0.35 && min(cellPx.x, cellPx.y) > 21.0) split = vec2(3.0);
     if (min(cellPx.x / split.x, cellPx.y / split.y) < 5.0) split = vec2(cellPx.x > 2.0 * cellPx.y ? 2.0 : 1.0, 1.0);
   }
-  if (uShape == 1 && split.x < 2.0) split.x = 2.0;  // ribs are slim, so two to a cell
   vec2 inCell = vec2(fract(u), fract(v)) * split;
   vec2 sub = min(floor(inCell), split - 1.0);
   vec2 q = inCell - sub - 0.5;
@@ -216,39 +214,11 @@ void main() {
   if (uKind == 2 && uMode != 0) radius *= clamp(0.85 + 0.3 * water(pos).z, 0.4, 1.0);
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
-  // The other shapes are measured in pixels, so corners stay true in any cell
-  vec2 box = cellPx / split;
-  float small = min(box.x, box.y);
-  if (uShape > 0) {
-    vec2 at = abs(q) * box, half_ = box * radius;
-    float d;
-    if (uShape == 1) {
-      d = at.x - half_.x * 0.86;                    // no ends, so ribs join up down a column
-    } else if (uShape == 4) {
-      d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
-    } else {
-      float corner = uShape == 2 ? min(half_.x, half_.y) : 0.2 * min(half_.x, half_.y);
-      vec2 e = at - half_ * 0.92 + corner;
-      d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - corner;
-    }
-    cover = 1.0 - smoothstep(-0.7, 0.7, d);
-    r = length(at) / small;                         // receptors stay round
-    aa = 0.75 / small;
-  }
-
   vec3 color;
   if (uMode == 0) {
     float light = smoothstep(-0.05, 0.05, sum);
     color = mix(uInk, uPaper, light);
     if (hash(dotId + 31.0) < chaos * 0.09) color = uAccent;
-
-    // Polished metal: edges turn away from the light, with a glint on each row
-    if (uShape == 1 || uShape == 2) {
-      vec2 g = abs(q) / radius;
-      float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
-      color = mix(color, uBg, uShine * 0.6 * light * g.x * g.x);
-      color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
-    }
 
     // Receptors: dots with a ring and a pupil
     if (hash(dotId + 53.0) < chaos * 0.4 && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {

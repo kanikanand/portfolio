@@ -53,8 +53,6 @@ fieldset:disabled :disabled { opacity: 1; }
 .slider { display: grid; grid-template-columns: 88px 1fr 38px; gap: 10px; align-items: center; min-height: 30px; }
 .slider input { width: 100%; min-width: 0; }
 output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.shapes button { padding-inline: 4px; }
 .palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .palettes button { display: flex; align-items: center; gap: 8px; }
 .chip { display: flex; }
