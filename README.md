@@ -1,11 +1,12 @@
 # Dope
 
 A React and WebGL tool that turns three dopamine states into motion.
-The canvas is 1080 × 1350 px, and each state applies its graph in its own way.
+The canvas is 1080 × 1350 px. One slider raises the dopamine load through the
+three states, blending their graphs and motion in between.
 
-- **Stacking:** the graph runs up the canvas, so its highs pile up closer and closer
-- **Fried:** every layer of motion runs everywhere, and dots split into receptors
-- **Grounded:** each stimulus is a stone in water, spreading out and settling
+1. **Regulated:** each stimulus is a stone in water, spreading out and settling
+2. **Stacking:** the graph runs up the canvas, so its highs pile up closer and closer
+3. **Fried:** every layer of motion runs everywhere, and cells split into receptors
 
 Spacing and amplitude are artistic choices, not experimental values.
 

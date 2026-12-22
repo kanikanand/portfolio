@@ -1,6 +1,6 @@
 import { FRAG, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, STATES, curveData, letGo } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt, ripplesAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
@@ -54,12 +54,12 @@ export function createRenderer(canvas, getState, onPhase) {
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc("uCurve"), 1);
 
-  let curveState = null;
-  function useCurve(name) {
-    if (name === curveState) return;
-    curveState = name;
+  let curveLoad = null;
+  function useCurve(load) {
+    if (load === curveLoad) return;
+    curveLoad = load;
     gl.activeTexture(gl.TEXTURE1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, CURVE_SAMPLES, CURVE_ROWS, 0, gl.RGBA, gl.FLOAT, curveData(STATES[name]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, CURVE_SAMPLES, CURVE_ROWS, 0, gl.RGBA, gl.FLOAT, curveData(load));
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -76,12 +76,13 @@ export function createRenderer(canvas, getState, onPhase) {
   function render() {
     const { settings, mode } = getState();
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
-    useCurve(settings.state);
-    const { ripples, wave } = STATES[settings.state];
-    gl.uniform1i(loc("uKind"), wave ? 0 : ripples ? 2 : 1);
-    if (ripples) gl.uniform2fv(loc("uRipples"), STATES[settings.state].ripples(phase).flat());
-    gl.uniform1f(loc("uSpeed"), STATES[settings.state].speed);
-    gl.uniform1f(loc("uDetail"), STATES[settings.state].detail);
+    useCurve(settings.load);
+    const { water, stack, speed, detail } = motionAt(settings.load);
+    gl.uniform1f(loc("uWater"), water);
+    gl.uniform1f(loc("uStack"), stack);
+    gl.uniform1f(loc("uSpeed"), speed);
+    gl.uniform1f(loc("uDetail"), detail);
+    gl.uniform2fv(loc("uRipples"), ripplesAt(settings.load, phase).flat());
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);

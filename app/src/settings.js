@@ -1,4 +1,4 @@
-import { STATES } from "./states.js";
+import { STOPS, loopAt } from "./states.js";
 
 export const CANVAS = { width: 1080, height: 1350 };
 
@@ -23,8 +23,7 @@ export const SLIDERS = {
 };
 
 // The order matches uShape in the shader
-export const SHAPES = { circle: "Circle", rib: "Rib", capsule: "Capsule", block: "Block", diamond: "Diamond" };
-export const SHINY = ["rib", "capsule"];
+export const SHAPES = { circle: "Circle", rib: "Rib", block: "Block", diamond: "Diamond" };
 
 export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shapes", accent: "Accent" };
 
@@ -38,8 +37,8 @@ export const PALETTES = {
 };
 
 export const DEFAULTS = {
-  state: "stacking", shape: "rib",
-  distortion: 0.9, complexity: 1, trail: 0.06, loop: STATES.stacking.loop,
+  load: 0, shape: "rib",
+  distortion: 0.9, complexity: 1, trail: 0.06, loop: loopAt(0),
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1,
   ...PALETTES.Magenta,
 };
@@ -47,11 +46,12 @@ export const DEFAULTS = {
 const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
 
 // Settings live in the URL hash. Anything missing or invalid falls back to the
-// default look of the chosen state.
+// default for the chosen load.
 export function fromHash(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const state = Object.hasOwn(STATES, params.get("state") ?? "") ? params.get("state") : DEFAULTS.state;
-  const s = { ...DEFAULTS, loop: STATES[state].loop, state };
+  const wanted = parseFloat(params.get("load"));
+  const load = Number.isFinite(wanted) ? Math.min(STOPS.length - 1, Math.max(0, wanted)) : DEFAULTS.load;
+  const s = { ...DEFAULTS, load, loop: loopAt(load) };
   for (const [key, [, min, max]] of Object.entries(ALL_SLIDERS)) {
     const n = parseFloat(params.get(key));
     if (Number.isFinite(n)) s[key] = Math.min(max, Math.max(min, n));
@@ -69,7 +69,7 @@ export function toHash(s) {
 
 const between = (min, max, step) => +(min + Math.round((Math.random() * (max - min)) / step) * step).toFixed(2);
 
-// New grid, same state, colours and response
+// New grid, same load, colours and response
 export function shuffleGrid(s) {
   return {
     ...s,

@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SHAPES, SHINY, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
-import { STATES } from "./states.js";
+import { CANVAS, COLORS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { STOPS, colorsAt, loopAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
 
 const FILLS = { 1: "Two tones", 2: "Original colours" };
 
 const sameColors = (a, b) => Object.keys(COLORS).every((k) => a[k] === b[k]);
+
+function describeLoad(load) {
+  if (Number.isInteger(load)) return STOPS[load].note;
+  const [from, to] = [STOPS[Math.floor(load)], STOPS[Math.ceil(load)]];
+  return `${Math.round((load % 1) * 100)}% of the way from ${from.name} to ${to.name}.`;
+}
+
+const fileName = (load) => (Number.isInteger(load) ? STOPS[load].name.toLowerCase() : `load-${load}`);
 
 function download(blob, name) {
   const a = document.createElement("a");
@@ -85,13 +93,10 @@ export default function App() {
 
   const set = (key, value) => setSettings((s) => ({ ...s, [key]: value }));
 
-  const chooseState = (state) => {
-    setSettings((s) => {
-      const graphColors = sameColors(s, STATES[s.state].colors);
-      return { ...s, ...(graphColors && STATES[state].colors), loop: STATES[state].loop, state };
-    });
-    renderer.current?.seek(0);
-  };
+  // The graph colours follow the load if they are in use
+  const setLoad = (load) => setSettings((s) => ({
+    ...s, ...(sameColors(s, colorsAt(s.load)) && colorsAt(load)), loop: loopAt(load), load,
+  }));
 
   async function attempt(action) {
     setMessage("");
@@ -100,13 +105,13 @@ export default function App() {
 
   const openFile = (file) => file && attempt(async () => setMedia(await loadMedia(file)));
 
-  const savePng = () => attempt(async () => download(await renderer.current.png(), `dope-${settings.state}.png`));
+  const savePng = () => attempt(async () => download(await renderer.current.png(), `dope-${fileName(settings.load)}.png`));
 
   const saveVideo = () => attempt(async () => {
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
-      download(blob, `dope-${settings.state}.${blob.type.split("/")[1]}`);
+      download(blob, `dope-${fileName(settings.load)}.${blob.type.split("/")[1]}`);
     } finally {
       setProgress(null);
     }
@@ -122,7 +127,7 @@ export default function App() {
     <div className="app">
       <main className="stage" onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (!recording) openFile(e.dataTransfer.files[0]); }}>
-        <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve of the chosen state"
+        <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve at the chosen dopamine load"
           style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
 
@@ -133,16 +138,20 @@ export default function App() {
         </header>
 
         <fieldset disabled={recording}>
-          <section className="states">
-            {Object.entries(STATES).map(([key, state]) => (
-              <button key={key} aria-pressed={settings.state === key} onClick={() => chooseState(key)}>
-                <strong>{state.number} {state.name}</strong>
-                <span>{state.note}</span>
-              </button>
-            ))}
+          <section className="load">
+            <h2><label htmlFor="load">Dopamine load</label></h2>
+            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={settings.load}
+              aria-valuetext={describeLoad(settings.load)} onChange={(e) => setLoad(+e.target.value)} />
+            <div className="stops">
+              {STOPS.map((stop, i) => (
+                <button key={stop.name} aria-pressed={settings.load === i}
+                  onClick={() => { setLoad(i); renderer.current?.seek(0); }}>{stop.name}</button>
+              ))}
+            </div>
+            <p>{describeLoad(settings.load)}</p>
           </section>
 
-          <Timeline stateKey={settings.state} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+          <Timeline load={settings.load} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
             <h2>Shape</h2>
@@ -156,7 +165,7 @@ export default function App() {
           <section>
             <h2>Colours</h2>
             <div className="palettes">
-              {Object.entries({ ...PALETTES, Graph: STATES[settings.state].colors }).map(([name, colors]) => (
+              {Object.entries({ ...PALETTES, Graph: colorsAt(settings.load) }).map(([name, colors]) => (
                 <button key={name} aria-pressed={sameColors(settings, colors)}
                   onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                   <span className="chip" aria-hidden="true">
@@ -200,7 +209,7 @@ export default function App() {
                 <label key={key} className="slider">
                   <span>{label}</span>
                   <input type="range" min={min} max={max} step={step} value={settings[key]}
-                    disabled={(!!media && ["bands", "core"].includes(key)) || (key === "shine" && !SHINY.includes(settings.shape))}
+                    disabled={(!!media && ["bands", "core"].includes(key)) || (key === "shine" && settings.shape !== "rib")}
                     onChange={(e) => set(key, +e.target.value)} />
                   <output>{settings[key]}{key === "loop" && "s"}</output>
                 </label>

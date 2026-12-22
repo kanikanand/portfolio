@@ -31,9 +31,12 @@ button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-
 button:disabled, fieldset:disabled, input:disabled { opacity: 0.45; }
 fieldset:disabled :disabled { opacity: 1; }
 
-.states { display: grid; gap: 8px; }
-.states button { display: grid; text-align: left; padding: 9px 12px; }
-.states strong { font-weight: 600; }
+.load input { width: 100%; margin: 0; display: block; }
+.stops { display: flex; justify-content: space-between; margin-top: 6px; }
+.stops button { border: 0; padding: 4px 0; color: var(--muted); }
+.stops button:hover:not(:disabled) { color: var(--text); }
+.stops button[aria-pressed="true"] { background: none; color: var(--text); font-weight: 600; }
+.load p { color: var(--muted); margin-top: 6px; min-height: 2.8em; }
 .timeline { position: relative; }
 .timeline svg { display: block; width: 100%; height: auto; }
 .timeline .grid { stroke: var(--line); }
@@ -53,7 +56,7 @@ fieldset:disabled :disabled { opacity: 1; }
 .slider { display: grid; grid-template-columns: 88px 1fr 38px; gap: 10px; align-items: center; min-height: 30px; }
 .slider input { width: 100%; min-width: 0; }
 output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .shapes button { padding-inline: 4px; }
 .palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .palettes button { display: flex; align-items: center; gap: 8px; }
