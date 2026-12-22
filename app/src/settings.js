@@ -14,14 +14,19 @@ export const SLIDERS = {
     cols: ["Columns", 2, 14, 0.5],
     rows: ["Rows", 4, 24, 0.5],
     pinch: ["Pinch", 0, 12, 0.1],
-    size: ["Dot size", 0.3, 1, 0.01],
+    size: ["Shape size", 0.3, 1, 0.01],
+    shine: ["Shine", 0, 1, 0.01],
     bands: ["Bands", 0.5, 8, 0.1],
     core: ["Core", 0, 0.9, 0.01],
     fade: ["Edge fade", 0, 1, 0.01],
   },
 };
 
-export const COLORS = { bg: "Background", ink: "Dark dots", paper: "Light dots", accent: "Accent" };
+// The order matches uShape in the shader
+export const SHAPES = { circle: "Circle", rib: "Rib", capsule: "Capsule", block: "Block", diamond: "Diamond" };
+export const SHINY = ["rib", "capsule"];
+
+export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shapes", accent: "Accent" };
 
 // "Graph" is added in the interface, from the chosen state's own colours
 export const PALETTES = {
@@ -33,9 +38,9 @@ export const PALETTES = {
 };
 
 export const DEFAULTS = {
-  state: "stacking",
+  state: "stacking", shape: "rib",
   distortion: 0.9, complexity: 1, trail: 0.06, loop: STATES.stacking.loop,
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 1,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1,
   ...PALETTES.Magenta,
 };
 
@@ -54,6 +59,7 @@ export function fromHash(hash) {
   for (const key of Object.keys(COLORS)) {
     if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
+  if (Object.hasOwn(SHAPES, params.get("shape") ?? "")) s.shape = params.get("shape");
   return s;
 }
 
