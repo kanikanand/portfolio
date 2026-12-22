@@ -10,14 +10,19 @@ columns meander in the shape of its response curve.
 
 Spacing and amplitude are artistic choices, not experimental values.
 
+Open `index.html` in a browser to use it. That file is generated, so don't edit
+it by hand.
+
+To change the source in `app/`, run:
+
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run build` writes a static site to `dist/`.
+Then `npm run build` regenerates `index.html` and `dist/`.
 
-- `src/states.js` holds the three curves
-- `src/shaders.js` draws the effect
-- `src/renderer.js` runs the animation, media textures and exports
-- `src/settings.js` holds the sliders and the shareable link format
+- `app/src/states.js` holds the three curves
+- `app/src/shaders.js` draws the effect
+- `app/src/renderer.js` runs the animation, media textures and exports
+- `app/src/settings.js` holds the sliders and the shareable link format
