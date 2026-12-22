@@ -1,8 +1,9 @@
 import { FRAG, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt, ripplesAt } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade"];
+const MOTIONS = ["Round", "Stack", "Speed", "Detail", "Breath", "Lean", "Chase", "Sag", "Dark"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -77,12 +78,11 @@ export function createRenderer(canvas, getState, onPhase) {
     const { settings, mode } = getState();
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings.load);
-    const { water, stack, speed, detail } = motionAt(settings.load);
-    gl.uniform1f(loc("uWater"), water);
-    gl.uniform1f(loc("uStack"), stack);
-    gl.uniform1f(loc("uSpeed"), speed);
-    gl.uniform1f(loc("uDetail"), detail);
-    gl.uniform2fv(loc("uRipples"), ripplesAt(settings.load, phase).flat());
+    const motion = motionAt(settings.load, phase);
+    for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
+    gl.uniform2fv(loc("uRipples"), motion.ripples.flat());
+    gl.uniform2fv(loc("uTarget"), motion.target);
+    gl.uniform2fv(loc("uPull"), motion.pull);
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);

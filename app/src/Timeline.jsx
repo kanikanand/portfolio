@@ -16,11 +16,11 @@ export default function Timeline({ load, playhead, onSeek }) {
 
   return (
     <div className="timeline" style={{ "--curve": colorsAt(load).bg }}>
-      <svg viewBox={`0 0 ${W} 106`} aria-hidden="true">
+      <svg viewBox={`0 0 ${W} 142`} aria-hidden="true">
         {[0, 1, 2, 3].map((i) => <line key={i} className="grid" x2={W} y1={BASE - i * UNIT / 3} y2={BASE - i * UNIT / 3} />)}
         <path className="fill" d={`${fill}L${W},${BASE}L0,${BASE}Z`} />
         <path className="curve" d={line} />
-        {stimuli(load).map(([t, strength], i) => <line key={i} className="tick" opacity={strength} x1={t * W} x2={t * W} y1="94" y2="104" />)}
+        {stimuli(load).map(([t, strength], i) => <line key={i} className="tick" opacity={strength} x1={t * W} x2={t * W} y1="130" y2="140" />)}
       </svg>
       <input ref={playhead} type="range" min="0" max="1" step="0.001" defaultValue="0"
         aria-label="Position in the loop" onInput={(e) => onSeek(+e.target.value)} />

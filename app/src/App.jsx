@@ -145,7 +145,7 @@ export default function App() {
             <div className="stops">
               {STOPS.map((stop, i) => (
                 <button key={stop.name} aria-pressed={settings.load === i}
-                  onClick={() => { setLoad(i); renderer.current?.seek(0); }}>{stop.name}</button>
+                  onClick={() => { setLoad(i); renderer.current?.seek(0); }}><span>{stop.number}</span> {stop.name}</button>
               ))}
             </div>
             <p>{describeLoad(settings.load)}</p>
