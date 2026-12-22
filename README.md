@@ -1,12 +1,12 @@
 # Dope
 
 A React and WebGL tool that turns three dopamine states into motion.
-Each stimulus starts at the centre of the grid and travels outwards, and the
-columns meander in the shape of its response curve.
+The canvas is 1080 × 1350 px. The image is built from up to 12 layers of motion,
+and each state decides how its stimuli switch them on.
 
-- **Stacking:** stimuli come faster and faster, and the grid starts to shake
-- **Fried:** each response is weaker, and the dots shrink and lose colour
-- **Grounded:** varied swells with rest between them, always back to baseline
+- **Stacking:** starts simple and symmetrical, and every hit adds a layer that stays
+- **Fried:** every layer is on, dots split into receptors, and each hit registers less
+- **Grounded:** a spurt wakes a few layers, which then settle back to balance
 
 Spacing and amplitude are artistic choices, not experimental values.
 

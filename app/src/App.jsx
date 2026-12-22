@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { COLORS, MAGENTA, RATIOS, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STATES } from "./states.js";
+import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
 
 const FILLS = { 1: "Two tones", 2: "Original colours" };
+
+const sameColors = (a, b) => Object.keys(COLORS).every((k) => a[k] === b[k]);
 
 function download(blob, name) {
   const a = document.createElement("a");
@@ -44,11 +47,10 @@ export default function App() {
   const renderer = useRef(null);
   const live = useRef(null);
   const playhead = useRef(null);
-  const ratio = RATIOS[settings.ratio];
   const recording = progress !== null;
 
   // The render loop reads this, so changing a control never restarts it
-  useEffect(() => { live.current = { settings, playing, mode, ratio }; });
+  useEffect(() => { live.current = { settings, playing, mode }; });
 
   useEffect(() => {
     try {
@@ -85,7 +87,7 @@ export default function App() {
 
   const chooseState = (state) => {
     setSettings((s) => {
-      const graphColors = s.bg === STATES[s.state].colors.bg;
+      const graphColors = sameColors(s, STATES[s.state].colors);
       return { ...s, ...(graphColors && STATES[state].colors), loop: STATES[state].loop, state };
     });
     renderer.current?.seek(0);
@@ -121,7 +123,7 @@ export default function App() {
       <main className="stage" onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (!recording) openFile(e.dataTransfer.files[0]); }}>
         <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve of the chosen state"
-          style={{ "--w": ratio[0], "--h": ratio[1] }} />
+          style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
 
       <aside className="panel">
@@ -141,6 +143,26 @@ export default function App() {
           </section>
 
           <Timeline stateKey={settings.state} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+
+          <section>
+            <h2>Colours</h2>
+            <div className="palettes">
+              {Object.entries({ ...PALETTES, Graph: STATES[settings.state].colors }).map(([name, colors]) => (
+                <button key={name} aria-pressed={sameColors(settings, colors)}
+                  onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
+                  <span className="chip" aria-hidden="true">
+                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: colors[c] }} />)}
+                  </span>
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="colors">
+              {Object.entries(COLORS).map(([key, label]) => (
+                <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />
+              ))}
+            </div>
+          </section>
 
           <section>
             <h2>Your image or video</h2>
@@ -169,7 +191,7 @@ export default function App() {
                 <label key={key} className="slider">
                   <span>{label}</span>
                   <input type="range" min={min} max={max} step={step} value={settings[key]}
-                    disabled={(!!media && ["bands", "core", "flips"].includes(key)) || (key === "strain" && !STATES[settings.state].strainType)}
+                    disabled={!!media && ["bands", "core"].includes(key)}
                     onChange={(e) => set(key, +e.target.value)} />
                   <output>{settings[key]}{key === "loop" && "s"}</output>
                 </label>
@@ -177,33 +199,6 @@ export default function App() {
               {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}
             </section>
           ))}
-
-          <section>
-            <h2>Colour</h2>
-            <div className="segments">
-              {[["Magenta", MAGENTA], ["Graph colours", STATES[settings.state].colors]].map(([name, colors]) => (
-                <button key={name} aria-pressed={Object.keys(COLORS).every((k) => settings[k] === colors[k])}
-                  onClick={() => setSettings((s) => ({ ...s, ...colors }))}>{name}</button>
-              ))}
-            </div>
-            <div className="colors">
-              {Object.entries(COLORS).map(([key, label]) => (
-                <label key={key}>
-                  <input type="color" value={settings[key]} onChange={(e) => set(key, e.target.value)} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <h2>Format</h2>
-            <div className="segments">
-              {Object.keys(RATIOS).map((r) => (
-                <button key={r} aria-pressed={settings.ratio === r} onClick={() => set("ratio", r)}>{r}</button>
-              ))}
-            </div>
-          </section>
         </fieldset>
 
         <footer>

@@ -1,41 +1,42 @@
 import { STATES } from "./states.js";
 
+export const CANVAS = { width: 1080, height: 1350 };
+
 // [label, min, max, step]
 export const SLIDERS = {
   Response: {
     distortion: ["Distortion", 0, 1, 0.01],
-    trail: ["Trail", 0.1, 1, 0.01],
-    strain: ["Strain", 0, 1, 0.01],
-    sway: ["Sway", 0, 1, 0.01],
+    complexity: ["Complexity", 0, 1, 0.01],
+    trail: ["Ripple delay", 0, 0.4, 0.01],
     loop: ["Loop length", 4, 30, 0.5],
   },
   Grid: {
-    cols: ["Columns", 2, 20, 0.5],
-    rows: ["Rows", 5, 50, 0.5],
+    cols: ["Columns", 2, 14, 0.5],
+    rows: ["Rows", 4, 24, 0.5],
     pinch: ["Pinch", 0, 12, 0.1],
     size: ["Dot size", 0.3, 1, 0.01],
-    bands: ["Bands", 0.5, 12, 0.1],
-    flips: ["Stray dots", 0, 1, 0.01],
+    bands: ["Bands", 0.5, 8, 0.1],
     core: ["Core", 0, 0.9, 0.01],
     fade: ["Edge fade", 0, 1, 0.01],
   },
 };
 
-// One look for every state, so the motion tells them apart. "Graph" uses the
-// chosen state's own colours from states.js.
-export const MAGENTA = { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee" };
+export const COLORS = { bg: "Background", ink: "Dark dots", paper: "Light dots", accent: "Accent" };
 
-export const COLORS = { bg: "Background", ink: "Dark dots", paper: "Light dots" };
-
-export const RATIOS = { "9:16": [9, 16], "4:5": [4, 5], "1:1": [1, 1], "16:9": [16, 9] };
+// "Graph" is added in the interface, from the chosen state's own colours
+export const PALETTES = {
+  Magenta: { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee", accent: "#ffd23f" },
+  Ultramarine: { bg: "#1b2bff", ink: "#05061f", paper: "#ffe9c9", accent: "#ff5a36" },
+  Vermilion: { bg: "#ff3b1f", ink: "#1d0b1e", paper: "#ffd9c0", accent: "#5ce0d2" },
+  Moss: { bg: "#0f4a35", ink: "#04130e", paper: "#d8f26b", accent: "#ff7ab8" },
+  Mono: { bg: "#8c8c8c", ink: "#0a0a0a", paper: "#f7f7f7", accent: "#ffffff" },
+};
 
 export const DEFAULTS = {
   state: "stacking",
-  distortion: 0.9, trail: 0.35, strain: 0.7, sway: 0.4,
-  cols: 5.5, rows: 11, pinch: 5, size: 0.97, bands: 2.2, flips: 0.4, core: 0.55, fade: 1,
-  ratio: "9:16",
-  loop: STATES.stacking.loop,
-  ...MAGENTA,
+  distortion: 0.9, complexity: 1, trail: 0.06, loop: STATES.stacking.loop,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 1,
+  ...PALETTES.Magenta,
 };
 
 const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
@@ -51,9 +52,8 @@ export function fromHash(hash) {
     if (Number.isFinite(n)) s[key] = Math.min(max, Math.max(min, n));
   }
   for (const key of Object.keys(COLORS)) {
-    if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key);
+    if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
-  if (Object.hasOwn(RATIOS, params.get("ratio") ?? "")) s.ratio = params.get("ratio");
   return s;
 }
 
@@ -67,8 +67,7 @@ const between = (min, max, step) => +(min + Math.round((Math.random() * (max - m
 export function shuffleGrid(s) {
   return {
     ...s,
-    cols: between(3, 11, 0.5), rows: between(7, 24, 0.5), pinch: between(1, 10, 0.1),
-    size: between(0.75, 1, 0.01), bands: between(1.5, 5, 0.1), flips: between(0, 1, 0.01),
-    core: between(0, 0.75, 0.01),
+    cols: between(3, 9, 0.5), rows: between(5, 15, 0.5), pinch: between(1, 8, 0.1),
+    size: between(0.75, 1, 0.01), bands: between(1.5, 5, 0.1), core: between(0, 0.75, 0.01),
   };
 }

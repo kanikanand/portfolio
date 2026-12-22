@@ -7,24 +7,70 @@ void main() {                       // one full-screen triangle, no buffers
 export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
-uniform float uPhase, uDistortion, uTrail, uStrain, uSway, uAgitation, uDrain;
-uniform float uCols, uRows, uPinch, uSize, uBands, uCore, uFade, uFlips;
-uniform vec3 uBg, uInk, uPaper;
+uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
+uniform float uCols, uRows, uPinch, uSize, uBands, uCore, uFade;
+uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
-uniform sampler2D uCurve;           // over one loop: r response, g strain
+uniform sampler2D uCurve;           // see curveData() in states.js
 out vec4 outColor;
 
 const float PI = 3.14159265, TAU = 6.2831853;
 const float WX = 0.18, WY = 0.3;    // width of the pinched zone on each axis
+const int LAYERS = 12, BENDS = 6;   // all layers shape the colour, the first six bend columns
 
-const float K = 4.6;                // how often column width varies across the canvas
+float weights[LAYERS];
+float bendAmp[BENDS + 1], bendFreq[BENDS + 1], bendPhase[BENDS + 1], bendRest[BENDS + 1];
 
 float hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
 
 // Position to cell number, and its derivative. Cells are narrowest at 0.
 float warp(float x, float n, float w) { return n * (x + uPinch * w * atan(x / w)); }
 float density(float x, float n, float w) { return n * (1.0 + uPinch / (1.0 + x * x / (w * w))); }
+
+vec4 curve(float t, int line) {
+  float y = (float(line) + 0.5) / 4.0;
+  return mix(texture(uCurve, vec2(t, y)), texture(uCurve, vec2(0.0, y)), uLetGo);
+}
+
+// Whole turns per loop, so every layer meets itself at the loop point
+float spin(int k) { return (k % 2 == 0 ? 1.0 : -1.0) * float(1 + k % 3) * uSpeed * uPhase * TAU; }
+
+// Distance from the centre line to column number (x) and its slope (y)
+vec2 columnAt(float x, float extent) {
+  float f = warp(x, uCols, WX) / extent;
+  float at = f, slope = 1.0;
+  for (int i = 0; i <= BENDS; i++) {
+    float a = f * bendFreq[i] + bendPhase[i];
+    at += bendAmp[i] * (sin(a) - bendRest[i]);
+    slope += bendAmp[i] * bendFreq[i] * cos(a);
+  }
+  return vec2(extent * at, density(x, uCols, WX) * slope);
+}
+
+// Below 0 is dark, above 0 is light. With no layers on this is clean ovals
+// around a tall core. Every layer adds a finer wave that cuts across them.
+float tone(vec2 pos, float level, float chaos) {
+  vec2 a = abs(pos);
+  float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
+  float sum = 1.15 * sin((ring + 0.15 - 0.12 * level) * uBands * PI);
+  for (int k = 0; k < LAYERS; k++) {
+    float n = float(k), angle = n * 2.4 + 0.5;
+    float wave = dot(a, vec2(cos(angle), 1.25 * sin(angle))) * (4.0 + 1.7 * n) * uDetail;
+    // Mirrored left to right and top to bottom until chaos pulls it apart
+    wave += chaos * 2.2 * sin(pos.x * 1.7 + pos.y * 2.3 + n);
+    sum += weights[k] * 0.5 * sin(wave + spin(k));
+  }
+  return sum;
+}
+
+vec3 mediaColor(vec2 pos, float lodCells) {
+  float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
+  vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
+  vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
+  vec3 c = uMode == 2 ? m.rgb : mix(uInk, uPaper, step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114))));
+  return mix(uBg, c, m.a);
+}
 
 void main() {
   vec2 p = (gl_FragCoord.xy * 2.0 - uRes) / uRes;   // -1..1
@@ -34,84 +80,100 @@ void main() {
   // Rows: straight, squeezed towards the middle
   float v = warp(p.y, uRows, WY);
   float row = floor(v);
-  float rowN = (row + 0.5) / extent.y;              // -1..1
-  float dv = density(p.y, uRows, WY);
-
-  // Where the row's centre sits on screen, -1..1, by Newton's method. An
-  // estimate would vary across a row and split its colours.
-  float rowY = p.y;
+  float rowY = p.y;                                 // the row's centre on screen, by Newton's method
   for (int i = 0; i < 4; i++) rowY -= (warp(rowY, uRows, WY) - row - 0.5) / density(rowY, uRows, WY);
 
-
-  // Each row shows a moment in time: the centre is now, further out is earlier.
-  // A stimulus therefore starts in the middle and travels to the edges.
-  vec2 past = texture(uCurve, vec2(uPhase - abs(rowY) * uTrail, 0.5)).rg;
-  float level = past.r, strain = past.g * uStrain;
-  float now = texture(uCurve, vec2(uPhase, 0.5)).r;
-
-  // Columns: a sine squeezes some and widens others, and the response slides
-  // that sine sideways, so column edges meander in the shape of the curve.
-  // Keeping the amount under 1 stops columns from folding over.
-  float amount = min(0.85, uDistortion * (0.2 + 0.8 * level));
-  float side = p.x < 0.0 ? -1.0 : 1.0;              // each half meanders a little differently
-  float slide = 3.0 + 0.45 * side - 1.9 * uDistortion * level
-              + uSway * 0.9 * side * sin(rowY * 4.0 + uPhase * TAU)
-              + uAgitation * strain * 0.5 * sin(row * 2.4 + uPhase * TAU * 24.0);
-  float flatN = abs(warp(p.x, uCols, WX)) / extent.x;
-  float u = side * extent.x * (flatN + amount * (sin(flatN * K + slide) - sin(slide)) / K);
-  float du = density(p.x, uCols, WX) * (1.0 + amount * cos(flatN * K + slide));
-  float col = floor(u);
-  float colN = (col + 0.5) / extent.x;
-
-  // Where the dot's centre sits on screen, by Newton's method. An estimate
-  // would vary across a wide dot and split its colour.
-  float colX = abs(p.x), target = abs(col + 0.5);
-  for (int i = 0; i < 5; i++) {
-    float f = warp(colX, uCols, WX) / extent.x;
-    float at = extent.x * (f + amount * (sin(f * K + slide) - sin(slide)) / K);
-    float slope = density(colX, uCols, WX) * (1.0 + amount * cos(f * K + slide));
-    colX = clamp(colX - (at - target) / slope, 0.0, 1.5);
+  // Read the graph. Outer rows lag behind, so a hit spreads from the middle.
+  float t = max(0.0, uPhase - abs(rowY) * uTrail);
+  vec4 state = curve(t, 0);
+  float level = state.r, fine = state.g * uComplexity, chaos = state.b * uComplexity;
+  for (int k = 0; k < LAYERS; k += 4) {
+    vec4 w = curve(t, 1 + k / 4) * uComplexity;
+    weights[k] = w.x; weights[k + 1] = w.y; weights[k + 2] = w.z; weights[k + 3] = w.w;
   }
 
-  // Dots swell with the response and shrink as the state drains
-  float drain = uDrain * strain;
-  float size = uSize * mix(0.8, 1.0, min(level, 1.0)) * (1.0 - 0.5 * drain);
+  // Columns: one calm bend is always there and swells with the response.
+  // Active layers add quicker bends on top. The amounts stay under 1 in total,
+  // which stops columns from folding over.
+  float side = p.x < 0.0 ? -1.0 : 1.0;
+  float twitch = chaos * 0.45 * sin(row * 2.4 + side + uPhase * TAU * 24.0);
+  bendFreq[0] = 4.6;
+  bendAmp[0] = 0.3 + 0.55 * level;
+  bendPhase[0] = 3.0 - 1.6 * level + 0.25 * sin(rowY * 2.5 + uPhase * TAU) + twitch;
+  float total = bendAmp[0];
+  for (int i = 1; i <= BENDS; i++) {
+    float n = float(i), w = weights[i - 1];
+    bendFreq[i] = 3.0 + 2.1 * n;
+    bendAmp[i] = w * (0.16 + 0.2 * level);
+    bendPhase[i] = n * 1.9 + abs(rowY) * (2.0 + 1.5 * n) * uDetail + spin(i) + chaos * side * n + twitch;
+    total += bendAmp[i];
+  }
+  float scale = uDistortion * min(1.0, 0.88 / total);
+  for (int i = 0; i <= BENDS; i++) {
+    bendAmp[i] *= scale / bendFreq[i];
+    bendRest[i] = sin(bendPhase[i]);
+  }
 
-  // One ellipse per cell, antialiased with the known cell density
-  vec2 q = vec2(fract(u), fract(v)) - 0.5;
+  vec2 here = columnAt(abs(p.x), extent.x);
+  float u = side * here.x;
+  float col = floor(u);
+
+  // The column's centre on screen: Newton's method, kept inside a bracket
+  float target = abs(col + 0.5), lo = 0.0, hi = 1.8, colX = abs(p.x);
+  vec2 found = here;
+  for (int i = 0; i < 8; i++) {
+    if (abs(found.x - target) < 0.002) break;
+    if (found.x > target) hi = colX; else lo = colX;
+    float next = colX - (found.x - target) / found.y;
+    colX = next > lo && next < hi ? next : 0.5 * (lo + hi);
+    found = columnAt(colX, extent.x);
+  }
+  vec2 cells = vec2(found.y, density(rowY, uRows, WY));   // density at the centre
+  vec2 cellPx = uRes * 0.5 / cells;
+
+  // Some cells split into smaller dots, where there is room for them
+  vec2 id = vec2(col, row);
+  float pick = hash(id + 7.0);
+  vec2 split = vec2(1.0);
+  if (pick < fine) {
+    split = vec2(cellPx.x > 2.0 * cellPx.y ? 4.0 : 2.0, 2.0);
+    if (pick < fine * 0.35 && min(cellPx.x, cellPx.y) > 21.0) split = vec2(3.0);
+    if (min(cellPx.x / split.x, cellPx.y / split.y) < 5.0) split = vec2(cellPx.x > 2.0 * cellPx.y ? 2.0 : 1.0, 1.0);
+  }
+  vec2 inCell = vec2(fract(u), fract(v)) * split;
+  vec2 sub = min(floor(inCell), split - 1.0);
+  vec2 q = inCell - sub - 0.5;
+  vec2 pos = vec2(side * colX, rowY) + ((sub + 0.5) / split - 0.5) / cells;
+  vec2 dotId = id * 5.0 + sub;
+
+  // The ellipse, antialiased with the known density
   float r = max(length(q), 1e-4);
-  float aa = length(q / r * vec2(du * px.x, dv * px.y)) * 0.75;
-  float cover = 1.0 - smoothstep(size * 0.5 - aa, size * 0.5 + aa, r);
+  float aa = length(q / r * split * vec2(here.y * px.x, density(p.y, uRows, WY) * px.y)) * 0.75;
+  float radius = 0.5 * uSize * mix(0.9, 1.0, min(level, 1.0));
+  float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
-  // Rings around a tall core. They follow the columns halfway, so they bend
-  // with the grid but keep an oval outline.
-  float ring = length(vec2(mix(abs(colN), abs(colX), 0.5), max(0.0, abs(rowY) - uCore) * 2.4));
-
-  // One colour per cell
   vec3 color;
   if (uMode == 0) {
-    float tone = step(0.0, sin((ring + 0.15 - 0.12 * level) * uBands * PI));
-    // Small patches misfire, more often at a peak or under stacking strain
-    float chance = uFlips * (0.05 + 0.2 * level + 0.25 * uAgitation * strain);
-    if (hash(vec2(floor(col / 2.0), floor(row / 3.0))) < chance) tone = 1.0 - tone;
-    color = mix(uInk, uPaper, tone);
-    // The core dissolves, leaving a dark line whose length is the response now
-    if (abs(rowY) < uCore) color = mix(uBg, color, smoothstep(-0.12, 0.2, abs(colX)));
-    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(uBg, uInk, 0.65);
+    float light = smoothstep(-0.05, 0.05, tone(pos, level, chaos));
+    color = mix(uInk, uPaper, light);
+    if (hash(dotId + 31.0) < chaos * 0.09) color = uAccent;
+
+    // Receptors: dots with a ring and a pupil
+    if (hash(dotId + 53.0) < chaos * 0.4 && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
+      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
+      color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
+    }
+
+    // The calm core dissolves around a dark line as long as the response now
+    float now = curve(uPhase, 0).r;
+    float calm = 1.0 - chaos;
+    if (abs(rowY) < uCore) color = mix(uBg, color, mix(1.0, smoothstep(-0.12, 0.2, abs(pos.x)), calm));
+    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm);
   } else {
-    vec2 uv = vec2(colN, -rowN);                    // media bends with the grid
-    float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
-    uv *= ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);   // cover
-    float lod = log2(max(1.0, uMediaSize.y / (2.0 * extent.y)));
-    vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, lod);
-    color = uMode == 2 ? m.rgb : mix(uInk, uPaper, step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114))));
-    color = mix(uBg, color, m.a);
+    color = mediaColor(pos, 2.0 * extent.y * split.y);
   }
 
-  // Draining also takes the colour out
-  vec3 bg = mix(uBg, vec3(dot(uBg, vec3(0.299, 0.587, 0.114))) * 0.45, drain);
-  color = mix(color, bg, 0.45 * drain);
-
-  float fade = 1.0 - uFade * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
-  outColor = vec4(mix(bg, color, cover * fade), 1.0);
+  // Calm states leave the corners empty. Chaos fills the frame.
+  float fade = 1.0 - uFade * (1.0 - 0.9 * chaos) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
+  outColor = vec4(mix(uBg, color, cover * fade), 1.0);
 }`;
