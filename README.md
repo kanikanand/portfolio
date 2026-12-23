@@ -4,13 +4,10 @@ A React and WebGL tool that turns four dopamine states into motion.
 The canvas is 1080 × 1350 px. One slider raises the dopamine load through four
 states that lead into each other, blending their graphs and motion in between.
 
-In every state the graph runs up the canvas, and each peak pushes the columns
-outwards at its own height. What differs is the distortion around it:
-
-1. **Regulated:** soft waves run up and down from each peak, then it settles
-2. **Anticipation:** rows gather at the next peak, then spring open
-3. **Stacking:** peaks and rows crowd together towards the top, and layers build up
-4. **Fried:** noise runs everywhere, and each hit cuts a weaker band through it
+1. **Regulated:** each stimulus is a stone in water, spreading out and settling
+2. **Anticipation:** the grid tightens before each reward, then springs open
+3. **Stacking:** the graph runs outwards from the core, so its highs pile up closer and closer
+4. **Fried:** every layer of motion runs everywhere, and cells split into receptors
 
 Spacing and amplitude are artistic choices, not experimental values.
 
