@@ -8,7 +8,7 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBlend;
+uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform vec2 uRipples[4];           // age and strength
 uniform vec2 uTarget, uPull;        // what is chased, and where the grid is drawn to
@@ -95,15 +95,25 @@ vec2 columnAt(float x, float extent) {
   return vec2(extent * at, density(x, uCols, WX) * slope);
 }
 
-// Below 0 is dark, above 0 is light. With no layers on this is clean ovals
-// around a tall core. Every layer adds a finer wave that cuts across them.
-float tone(vec2 pos, float level, float chaos, float flare) {
+// The screen position of a column number, and the density there: Newton's
+// method, kept inside a bracket
+vec2 columnCentre(float target, float x, float extent) {
+  float lo = 0.0, hi = 1.8;
+  vec2 found = columnAt(x, extent);
+  for (int i = 0; i < 8; i++) {
+    if (abs(found.x - target) < 0.002) break;
+    if (found.x > target) hi = x; else lo = x;
+    float next = x - (found.x - target) / found.y;
+    x = next > lo && next < hi ? next : 0.5 * (lo + hi);
+    found = columnAt(x, extent);
+  }
+  return vec2(x, found.y);
+}
+
+// The layers of motion that are switched on, as finer and finer waves
+float layersAt(vec2 pos, float chaos) {
   vec2 a = abs(pos);
-  float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
-  // Still water rests in circles, so ripples pass through without a clash
-  float circle = max(0.0, length(pos * vec2(1.0, uRes.y / uRes.x)) * 0.85 + (0.5 - uCore) * 0.4);
-  ring = mix(ring, circle, uRound);
-  float sum = 1.15 * sin((ring + 0.15 - 0.12 * level - flare) * uBands * PI);
+  float sum = 0.0;
   for (int k = 0; k < LAYERS; k++) {
     float n = float(k), angle = n * 2.4 + 0.5;
     float wave = dot(a, vec2(cos(angle), 1.25 * sin(angle))) * (4.0 + 1.7 * n) * uDetail;
@@ -114,27 +124,54 @@ float tone(vec2 pos, float level, float chaos, float flare) {
   return sum;
 }
 
-// Where the motion carries the picture. The same waves that cut through the
-// pattern push the picture around, so its form moves while its pixels are read
-// exactly as they are.
-vec2 carry(vec2 pos, vec2 form, float chaos, float flare) {
-  vec2 a = abs(form), mirror = clamp(form * 6.0, -1.0, 1.0), move = form - pos + 3.0 * water(pos).xy;
-  for (int k = 0; k < LAYERS; k++) {
-    float n = float(k), angle = n * 2.4 + 0.5;
-    vec2 dir = vec2(cos(angle), sin(angle));
-    float wave = dot(a, dir * vec2(1.0, 1.25)) * (4.0 + 1.7 * n) * uDetail;
-    wave += chaos * 2.2 * sin(form.x * 1.7 + form.y * 2.3 + n);
-    move += weights[k] * dir * mirror * 0.11 / (1.0 + 0.15 * n) * sin(wave + spin(k));
-  }
-  move.x -= flare * mirror.x * a.x;                 // highs push it outwards
-  return move;
+// Below 0 is dark, above 0 is light. With no layers on this is clean ovals
+// around a tall core. Every layer adds a finer wave that cuts across them.
+float tone(vec2 pos, float level, float chaos, float flare) {
+  vec2 a = abs(pos);
+  float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
+  // Still water rests in circles, so ripples pass through without a clash
+  float circle = max(0.0, length(pos * vec2(1.0, uRes.y / uRes.x)) * 0.85 + (0.5 - uCore) * 0.4);
+  ring = mix(ring, circle, uRound);
+  float sum = 1.15 * sin((ring + 0.15 - 0.12 * level - flare) * uBands * PI);
+  return sum + layersAt(pos, chaos);
 }
 
-vec3 mediaColor(vec2 pos, float lodCells) {
+// How strongly the current state stirs one form of an image, -1..1. This is the
+// states' motion without the pattern's own bands.
+float stir(vec2 pos, vec2 form, float level, float chaos, float flare, float swell) {
+  vec2 aspect = vec2(1.0, uRes.y / uRes.x);
+  float r = length(pos * aspect), near = length((pos - uTarget) * aspect);
+  float f = 0.75 * layersAt(form, chaos) + 1.7 * swell;
+  f += uBreath * 0.9 * cos(r * 3.0) + uLean * 1.3 * cos(r * 5.0) * exp(-0.5 * r * r);
+  f += uChase * 2.0 * exp(-7.0 * near * near) + 5.0 * flare;
+  f += uSag * 1.4 * sin(form.y * 7.0 + form.x * 2.0) + 0.5 * level * (1.0 - uRound);
+  return f / (1.0 + abs(f));
+}
+
+vec3 turnHue(vec3 c, float angle) {
+  vec3 axis = vec3(0.57735);
+  return c * cos(angle) + cross(axis, c) * sin(angle) + axis * dot(axis, c) * (1.0 - cos(angle));
+}
+
+// An image form's colour. Dark forms stay darker than light ones, so the
+// picture still reads while its colours shift.
+vec3 mediaColor(vec2 pos, float lodCells, float shift) {
   float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
   vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
   vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
-  vec3 c = uMode == 2 ? m.rgb : mix(uInk, uPaper, step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114))));
+  // Crisp steps, so forms change colour one by one instead of fading in patches
+  float amount = abs(shift);
+  float first = smoothstep(0.24, 0.27, amount), second = smoothstep(0.46, 0.49, amount);
+  vec3 c;
+  if (uMode == 2) {
+    c = clamp(turnHue(m.rgb, shift * 2.4) * (1.0 + 0.35 * shift), 0.0, 1.0);
+  } else if (dot(m.rgb, vec3(0.299, 0.587, 0.114)) < 0.5) {
+    c = mix(uInk, mix(uInk, uBg, 0.4), first);
+    c = mix(c, mix(uInk, uBg, 0.75), second);
+  } else {
+    c = mix(uPaper, mix(uPaper, uBg, 0.45), first);
+    c = mix(c, shift > 0.0 ? uAccent : mix(uPaper, uBg, 0.75), second);
+  }
   return mix(uBg, c, m.a);
 }
 
@@ -207,16 +244,9 @@ void main() {
   float u = side * here.x;
   float col = floor(u);
 
-  // The column's centre on screen: Newton's method, kept inside a bracket
-  float target = abs(col + 0.5), lo = 0.0, hi = 1.8, colX = abs(p.x);
-  vec2 found = here;
-  for (int i = 0; i < 8; i++) {
-    if (abs(found.x - target) < 0.002) break;
-    if (found.x > target) hi = colX; else lo = colX;
-    float next = colX - (found.x - target) / found.y;
-    colX = next > lo && next < hi ? next : 0.5 * (lo + hi);
-    found = columnAt(colX, extent.x);
-  }
+  float target = abs(col + 0.5);
+  vec2 found = columnCentre(target, abs(p.x), extent.x);   // where the column sits, and its density
+  float colX = found.x;
   vec2 cells = vec2(found.y, rowAt(rowY).y);   // density at the centre
   vec2 cellPx = uRes * 0.5 / cells;
 
@@ -240,6 +270,23 @@ void main() {
   float swell = water(pos).z;
   vec2 dotId = id * 5.0 + sub;
 
+  // Every form of an image keeps its own piece of the picture: the piece it
+  // covers when nothing moves. The state then acts on the form itself.
+  vec2 home = pos;
+  float stirred = 0.0;
+  if (uMode != 0) {
+    for (int i = 1; i <= BENDS; i++) bendAmp[i] = 0.0;
+    bendAmp[0] = 0.3 * uDistortion / bendFreq[0];
+    bendPhase[0] = 3.0;
+    bendRest[0] = sin(3.0);
+    vec2 rest = columnCentre(target, colX, extent.x);
+    home = vec2(side * rest.x, rowY) + ((sub + 0.5) / split - 0.5) / vec2(rest.y, cells.y);
+    stirred = stir(pos, form, level, chaos, flare, swell);
+    float s = stirred * uBend;
+    q.x += 0.75 * s * q.y;                                              // lean
+    q /= vec2(1.0 - 0.8 * max(0.0, -s), 1.0 - 0.65 * max(0.0, s));      // go thin, or go short
+  }
+
   // The ellipse, antialiased with the known density
   float r = max(length(q), 1e-4);
   float aa = length(q / r * split * vec2(here.y * px.x, rowAt(p.y).y * px.y)) * 0.75;
@@ -248,7 +295,6 @@ void main() {
 
   // Water has no hard edges: dots shrink where light turns to dark
   if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
-  if (uRound > 0.0 && uMode != 0) radius *= clamp(0.85 + 0.3 * swell, 0.4, 1.0);
   // A crash hollows out the middle
   vec2 fromCentre = pos * vec2(1.0, uRes.y / uRes.x);
   radius *= 1.0 - 0.8 * clamp(uSag, 0.0, 1.0) * exp(-1.6 * dot(fromCentre, fromCentre));
@@ -262,7 +308,8 @@ void main() {
     vec2 at = abs(q) * box, half_ = box * radius;
     float d;
     if (uShape == 1) {
-      d = at.x - half_.x * 0.86;                    // no ends, so ribs join up down a column
+      // Ribs join up down a column, until something shortens them
+      d = max(at.x - half_.x * 0.86, at.y - 0.51 * box.y);
     } else if (uShape == 3) {
       d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
     } else {
@@ -306,9 +353,7 @@ void main() {
     // The target itself, always out of reach
     if (length((pos - uTarget) * vec2(1.0, uRes.y / uRes.x)) < 0.13 * uChase) color = uAccent;
   } else {
-    vec2 move = carry(pos, form, chaos, flare);
-    move.x += 1.5 * side * (target - warp(colX, uCols, WX)) / extent.x;   // along with the bending columns
-    color = mediaColor(pos + uBlend * move, 2.0 * extent.y * split.y);
+    color = mediaColor(home, 2.0 * extent.y * split.y, stirred * uShift * (0.55 + 0.9 * hash(dotId + 71.0)));
   }
 
   // Calm states leave the corners empty. Chaos fills the frame.

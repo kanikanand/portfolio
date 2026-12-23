@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { BLEND, CANVAS, COLORS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STOPS, colorsAt, loopAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
@@ -203,8 +203,9 @@ export default function App() {
                     <button key={value} aria-pressed={mode === +value} onClick={() => setMode(+value)}>{label}</button>
                   ))}
                 </div>
-                <Slider id="blend" spec={BLEND} value={settings.blend} onChange={set} />
-                <p className="hint">0 holds the picture still. Higher lets the motion carry it further.</p>
+                {Object.entries(IMAGE_SLIDERS).map(([key, spec]) => (
+                  <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
+                ))}
                 <button className="wide" onClick={() => setMedia(null)}>Remove file</button>
               </>
             ) : (
