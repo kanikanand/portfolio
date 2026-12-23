@@ -11,7 +11,7 @@ uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform vec2 uRipples[4];           // age and strength
-uniform float uRound, uStack, uLean, uSag;   // see motionAt() in states.js
+uniform float uRound, uStack, uLean;   // see motionAt() in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -60,13 +60,11 @@ vec3 water(vec2 p) {
   return vec3(dir * push * 0.034 * uDistortion / vec2(1.0, aspect), height * uComplexity);
 }
 
-// The other ways the grid moves: leaning in and sagging.
-// Unlike water these carry the pattern along with the cells.
+// Leaning in before a reward. Unlike water this carries the pattern along with the cells.
 vec2 drift(vec2 p) {
   vec2 aspect = vec2(1.0, uRes.y / uRes.x), q = p * aspect;
   float r2 = dot(q, q);
-  vec2 move = p * (0.42 * uLean * exp(-0.35 * r2));
-  move.y += uSag * 0.42 * (1.0 - 0.8 * min(1.0, p.x * p.x));
+  vec2 move = p * 0.42 * uLean * exp(-0.35 * r2);
   return move * uDistortion;
 }
 
@@ -141,7 +139,7 @@ float stir(vec2 pos, vec2 form, float level, float chaos, float flare, float swe
   float f = 0.75 * layersAt(form, chaos) + 1.7 * swell;
   f += uLean * 1.3 * cos(r * 5.0) * exp(-0.5 * r * r);
   f += 5.0 * flare;
-  f += uSag * 1.4 * sin(form.y * 7.0 + form.x * 2.0) + 0.5 * level * (1.0 - uRound);
+  f += 0.5 * level * (1.0 - uRound);
   return f / (1.0 + abs(f));
 }
 
@@ -207,8 +205,7 @@ void main() {
     flare = 0.34 * uDistortion * stacked.r * uStack;
     state = mix(state, stacked, uStack);
   }
-  // Deep dips are capped here, or the columns below would fold over
-  float level = max(state.r, -0.3), fine = state.g * uComplexity, chaos = state.b * uComplexity;
+  float level = state.r, fine = state.g * uComplexity, chaos = state.b * uComplexity;
   for (int k = 0; k < LAYERS; k += 4) {
     vec4 w = curve(t, 1 + k / 4);
     if (uStack > 0.0) w = mix(w, mix(curve(height, 1 + k / 4), w, 0.4) * reached * 0.7, uStack);
@@ -293,9 +290,6 @@ void main() {
 
   // Water has no hard edges: dots shrink where light turns to dark
   if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
-  // A crash hollows out the middle
-  vec2 fromCentre = pos * vec2(1.0, uRes.y / uRes.x);
-  radius *= 1.0 - 0.8 * clamp(uSag, 0.0, 1.0) * exp(-1.6 * dot(fromCentre, fromCentre));
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
   // The other shapes are measured in pixels, so corners stay true in any cell

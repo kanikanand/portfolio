@@ -1,6 +1,6 @@
 // The states of the dopamine load slider. Each leads to the next: regulated
-// dopamine builds anticipation, which leads to stacking, then to fried receptors
-// and finally to a crash. Regulated, Stacking and
+// dopamine builds anticipation, which leads to stacking and finally to fried
+// receptors. Regulated, Stacking and
 // Fried are traced from the concept charts, and the others follow their style.
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
@@ -30,7 +30,6 @@ const STILL = {
   ripple: 0,    // rings spread from each stimulus
   lean: 0,      // tighten before a peak, then spring open
   stack: 0,     // the graph climbs the canvas
-  sag: 0,       // the grid drops and hollows out
   speed: 1,     // whole turns of each layer per loop
   detail: 1,    // fineness of the layers
 };
@@ -115,26 +114,6 @@ export const STATES = {
     },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
-  crash: {
-    number: "05", name: "Crash", note: "Fried gives out. Each drop is deeper than the last.",
-    // Weaker and weaker hits, each followed by a bigger drop below baseline
-    events: [
-      [0.07, 0.5, 0.0255, 0.0255], [0.19, -0.45, 0.07, 0.1],
-      [0.37, 0.3, 0.0255, 0.0255], [0.5, -0.7, 0.07, 0.11],
-      [0.67, 0.15, 0.0255, 0.0255], [0.81, -0.95, 0.08, 0.17],
-    ],
-    shape: swell,
-    loop: 14, motion: { sag: 1, speed: 3, detail: 1.45 },
-    sag(t) {
-      return this.events.filter(([, amp]) => amp < 0).reduce((sum, e) => sum - pulse(e, this.shape, t), 0);
-    },
-    // Fried's full overload, which drops out with every dip
-    layersAt(t) {
-      const left = 1 - clamp(this.sag(t));
-      return { weights: layers(() => 0.25 + 0.75 * left), fine: 0.35 + 0.6 * left, chaos: left };
-    },
-    colors: { bg: "#6d62b5", ink: "#0f0b22", paper: "#e9e5fb", accent: "#ff8f6b" },
-  },
 };
 
 export const STOPS = Object.values(STATES);
@@ -147,13 +126,13 @@ function between(load) {
   return [STOPS[i], STOPS[i + 1], load - i];
 }
 
-// Pulses never overlap within one graph, so a sum keeps every peak and dip
+// Pulses never overlap within one graph, so a sum keeps every peak
 const curveOf = (state, t) => state.events.reduce((sum, e) => sum + pulse(e, state.shape, t), 0);
 
 export function response(load, t) {
   const [a, b, f] = between(load);
   const x = curveOf(a, t) * (1 - f), y = curveOf(b, t) * f;
-  return Math.max(0, x, y) + Math.min(0, x, y);
+  return Math.max(x, y);
 }
 
 function layersAt(load, t) {
@@ -177,7 +156,7 @@ export function motionAt(load, t) {
   const [a, b, f] = between(load);
   const m = Object.fromEntries(Object.entries(STILL).map(([key, still]) =>
     [key, lerp(a.motion[key] ?? still, b.motion[key] ?? still, f)]));
-  const { regulated, anticipation, crash } = STATES;
+  const { regulated, anticipation } = STATES;
   return {
     round: m.round,
     stack: m.stack,
@@ -185,7 +164,6 @@ export function motionAt(load, t) {
     detail: m.detail,
     ripples: regulated.ripples(t).map(([age, strength]) => [age, strength * m.ripple]),
     lean: m.lean * anticipation.lean(t),
-    sag: m.sag * crash.sag(t),
   };
 }
 

@@ -3,7 +3,7 @@ import { CANVAS, SHAPES } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
-const MOTIONS = ["Round", "Stack", "Speed", "Detail", "Lean", "Sag"];
+const MOTIONS = ["Round", "Stack", "Speed", "Detail", "Lean"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
