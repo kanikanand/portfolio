@@ -10,8 +10,9 @@ uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
-uniform vec2 uRipples[4];           // age and strength
-uniform float uRound, uStack, uLean;   // see motionAt() in states.js
+uniform vec3 uRipples[4];           // age, strength and height
+uniform vec2 uLeans[4];             // strength and height
+uniform float uSettle, uStack, uEverywhere, uSoft;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -42,30 +43,31 @@ vec2 rowAt(float y) {
   return mix(centred, climbing, uStack);
 }
 
-// Water around the centre: height (z) and how far it pushes a point (xy).
-// Each ripple is a few soft waves behind an expanding front.
+// Water: height (z) and how far it pushes a point (xy). Each peak drops a stone
+// at its own height, and a few soft waves run up and down from there.
 vec3 water(vec2 p) {
-  float aspect = uRes.y / uRes.x;
-  vec2 q = p * vec2(1.0, aspect);
-  float r = length(q), height = 0.0, push = 0.0;
+  vec2 aspect = vec2(1.0, uRes.y / uRes.x), move = vec2(0.0);
+  float height = 0.0;
   for (int i = 0; i < 4; i++) {
     float age = uRipples[i].x;
-    float behind = age / (0.07 + uTrail) - r;       // distance to the front
-    float spread = 0.32 + 1.2 * age;
-    float body = uRipples[i].y * exp(-pow((behind - 0.3) / spread, 2.0)) / (1.0 + 0.35 * r);
+    vec2 q = (p - vec2(0.0, uRipples[i].z)) * aspect * vec2(0.3, 1.0);   // wide, nearly level crests
+    float r = length(q), behind = age / (0.07 + uTrail) - r;             // distance to the front
+    float body = uRipples[i].y * exp(-pow((behind - 0.3) / (0.32 + 1.2 * age), 2.0)) / (1.0 + 0.35 * r);
     height += body * sin(behind * 14.0);
-    push += body * cos(behind * 14.0);
+    move += q / max(r, 1e-4) * smoothstep(0.0, 0.25, r) * body * cos(behind * 14.0);
   }
-  vec2 dir = q / max(r, 1e-4) * smoothstep(0.0, 0.25, r);
-  return vec3(dir * push * 0.034 * uDistortion / vec2(1.0, aspect), height * uComplexity);
+  return vec3(move * 0.034 * uDistortion / aspect, height * uComplexity);
 }
 
-// Leaning in before a reward. Unlike water this carries the pattern along with the cells.
+// Rows gather at the height of the next reward, then spring open. Unlike water
+// this carries the pattern along with the cells.
 vec2 drift(vec2 p) {
-  vec2 aspect = vec2(1.0, uRes.y / uRes.x), q = p * aspect;
-  float r2 = dot(q, q);
-  vec2 move = p * 0.42 * uLean * exp(-0.35 * r2);
-  return move * uDistortion;
+  float move = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float away = p.y - uLeans[i].y;
+    move += 0.75 * uLeans[i].x * away * exp(-7.0 * away * away);
+  }
+  return vec2(0.0, move * uDistortion);
 }
 
 vec2 moveAt(vec2 p) { return water(p).xy + drift(p); }
@@ -124,9 +126,6 @@ float layersAt(vec2 pos, float chaos) {
 float tone(vec2 pos, float level, float chaos, float flare) {
   vec2 a = abs(pos);
   float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
-  // Still water rests in circles, so ripples pass through without a clash
-  float circle = max(0.0, length(pos * vec2(1.0, uRes.y / uRes.x)) * 0.85 + (0.5 - uCore) * 0.4);
-  ring = mix(ring, circle, uRound);
   float sum = 1.15 * sin((ring + 0.15 - 0.12 * level - flare) * uBands * PI);
   return sum + layersAt(pos, chaos);
 }
@@ -134,12 +133,9 @@ float tone(vec2 pos, float level, float chaos, float flare) {
 // How strongly the current state stirs one form of an image, -1..1. This is the
 // states' motion without the pattern's own bands.
 float stir(vec2 pos, vec2 form, float level, float chaos, float flare, float swell) {
-  vec2 aspect = vec2(1.0, uRes.y / uRes.x);
-  float r = length(pos * aspect);
   float f = 0.75 * layersAt(form, chaos) + 1.7 * swell;
-  f += uLean * 1.3 * cos(r * 5.0) * exp(-0.5 * r * r);
-  f += 5.0 * flare;
-  f += 0.5 * level * (1.0 - uRound);
+  for (int i = 0; i < 4; i++) f += uLeans[i].x * exp(-14.0 * pow(form.y - uLeans[i].y, 2.0));
+  f += 5.0 * flare + 0.5 * level;
   return f / (1.0 + abs(f));
 }
 
@@ -191,25 +187,24 @@ void main() {
   float t = max(0.0, uPhase - abs(rowY) * uTrail);
   vec4 state = curve(t, 0);
 
-  // In Stacking a row's height is its place on the graph. Rows wait for the
-  // playhead, then keep their high and gather layers as later hits land.
-  float reached = 1.0, height = rowY * 0.5 + 0.5, flare = 0.0;
-  state.r *= mix(1.0, 0.2, uRound);
-  if (uStack > 0.0) {
-    reached = smoothstep(-0.02, 0.012, uPhase - height);
-    vec4 graph = curve(height, 0);
-    float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
-    float high = reached * pow(graph.a, 1.3);
-    vec4 stacked = mix(graph, state, 0.4) * reached;
-    stacked.r = high * (0.75 + 0.4 * kick);
-    flare = 0.34 * uDistortion * stacked.r * uStack;
-    state = mix(state, stacked, uStack);
-  }
-  float level = state.r, fine = state.g * uComplexity, chaos = state.b * uComplexity;
+  // The graph runs up the canvas, so a row's height is its place in time. Rows
+  // wait for the playhead, are pushed out as it passes, and then settle.
+  float height = rowY * 0.5 + 0.5, since = max(0.0, uPhase - height);
+  float reached = smoothstep(-0.02, 0.012, uPhase - height);
+  float shown = mix(reached, 1.0, uEverywhere);
+  vec4 graph = curve(height, 0);
+  float kick = curve(max(0.0, uPhase - since * uTrail * 2.0), 0).r;   // later hits echo down
+  float peak = reached * graph.a * mix(uSettle, 1.0, exp(-7.0 * since));
+  float level = peak * (0.75 + 0.4 * kick);
+  float flare = 0.34 * uDistortion * level * (1.0 + 0.5 * uEverywhere);
+
+  // When everything fires at once, a hit is a moment of order cut through the
+  // noise, and the weaker the hit the less it clears
+  float clear = 1.0 - uEverywhere * pow(clamp(peak, 0.0, 1.0), 0.75);
+  float fine = mix(graph.g, state.g, 0.4) * shown * uComplexity;
+  float chaos = mix(graph.b, state.b, 0.4) * shown * clear * uComplexity;
   for (int k = 0; k < LAYERS; k += 4) {
-    vec4 w = curve(t, 1 + k / 4);
-    if (uStack > 0.0) w = mix(w, mix(curve(height, 1 + k / 4), w, 0.4) * reached * 0.7, uStack);
-    w *= uComplexity;
+    vec4 w = mix(curve(height, 1 + k / 4), curve(t, 1 + k / 4), 0.4) * shown * clear * uComplexity;
     weights[k] = w.x; weights[k + 1] = w.y; weights[k + 2] = w.z; weights[k + 3] = w.w;
   }
 
@@ -289,7 +284,7 @@ void main() {
   float sum = 1.8 * swell + tone(form, level, chaos, flare);
 
   // Water has no hard edges: dots shrink where light turns to dark
-  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
+  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uSoft);
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
   // The other shapes are measured in pixels, so corners stay true in any cell
@@ -337,14 +332,13 @@ void main() {
     float now = curve(uPhase, 0).r;
     float calm = 1.0 - chaos;
     float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(form.x)) : 1.0;
-    float round_ = smoothstep(-0.12, 0.25, length(form * vec2(1.0, uRes.y / uRes.x)));
-    color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
-    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
+    color = mix(uBg, color, mix(1.0, tall, calm));
+    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm);
   } else {
     color = mediaColor(home, 2.0 * extent.y * split.y, stirred * uShift * (0.55 + 0.9 * hash(dotId + 71.0)));
   }
 
   // Calm states leave the corners empty. Chaos fills the frame.
-  float fade = 1.0 - uFade * (1.0 - min(1.0, 1.7 * chaos)) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
+  float fade = 1.0 - uFade * (1.0 - max(uEverywhere, min(1.0, 1.7 * chaos))) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
   outColor = vec4(mix(uBg, color, cover * fade), 1.0);
 }`;

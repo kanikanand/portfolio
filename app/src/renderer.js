@@ -3,7 +3,7 @@ import { CANVAS, SHAPES } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
-const MOTIONS = ["Round", "Stack", "Speed", "Detail", "Lean"];
+const MOTIONS = ["Settle", "Stack", "Everywhere", "Soft", "Speed", "Detail"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -80,7 +80,8 @@ export function createRenderer(canvas, getState, onPhase) {
     useCurve(settings.load);
     const motion = motionAt(settings.load, phase);
     for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
-    gl.uniform2fv(loc("uRipples"), motion.ripples.flat());
+    gl.uniform3fv(loc("uRipples"), motion.ripples.flat());
+    gl.uniform2fv(loc("uLeans"), motion.leans.flat());
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
