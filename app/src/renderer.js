@@ -1,8 +1,8 @@
 import { FRAG, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
+import { STOPS, CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
 
-const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
+const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend", "Glow"];
 const MOTIONS = ["Round", "Rings", "Stack", "Dissolve", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
@@ -81,6 +81,7 @@ export function createRenderer(canvas, getState, onPhase) {
     useCurve(settings);
     const motion = motionAt(settings.load);
     for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
+    gl.uniform1f(loc("uMany"), settings.load / (STOPS.length - 1));
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);

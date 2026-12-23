@@ -8,7 +8,7 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
+uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend, uGlow, uMany;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform float uRound, uRings, uStack, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
@@ -56,7 +56,7 @@ float bandsAt(float away, bool first) {
   float reach = first ? one.r : one.g;
   // A second, slower run follows in the same direction. Where the two overlap they cancel, so the
   // pile keeps splitting into thick and thin instead of filling up.
-  vec4 two = curve(uPhase - 1.7 * outward(away) + 0.37, 4);
+  vec4 two = curve(uPhase - 1.5 * outward(away) + 0.37, 4);
   float other = 0.9 * uPile * (first ? two.g : two.r);
   reach = reach + other - 2.0 * reach * other;
   float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
@@ -146,6 +146,27 @@ float stir(vec2 pos, float level, float flare) {
   return f / (1.0 + abs(f));
 }
 
+// The colours in use here: the chosen ones, or the glow in their place
+vec3 paper, ground;
+
+vec3 ramp(float d, vec3 a, vec3 b, vec3 c, vec3 e) {
+  return mix(mix(mix(a, b, smoothstep(0.12, 0.3, d)), c, smoothstep(0.36, 0.6, d)), e, smoothstep(0.62, 0.95, d));
+}
+
+// Soft halos, each running through its own colours. One sits in the middle, and
+// the others join as the load rises.
+vec3 glowAt(vec2 pos) {
+  vec2 p = abs(pos) * vec2(1.0, uRes.y / uRes.x);
+  float middle = length(p), side = length(p - vec2(0.95, 0.0)), top = length(p - vec2(0.0, 0.8)), corner = length(p - vec2(0.5, 0.85));
+  vec3 c = ramp(middle * mix(0.72, 1.15, uMany), vec3(1.0, 0.78, 0.9), vec3(1.0, 0.95, 0.16), vec3(0.08, 0.72, 0.6), vec3(0.95, 0.34, 0.46));
+  c = mix(c, vec3(0.45, 0.42, 0.95), smoothstep(0.85, 1.5, middle));
+  float first = smoothstep(0.1, 0.45, uMany), second = smoothstep(0.4, 0.75, uMany), third = smoothstep(0.65, 1.0, uMany);
+  c = mix(c, ramp(side * 1.25, vec3(0.1, 0.62, 0.25), vec3(0.4, 0.25, 0.95), vec3(0.82, 0.22, 0.62), vec3(1.0, 0.38, 0.46)), first * (1.0 - smoothstep(0.3, 0.85, side)));
+  c = mix(c, ramp(top * 1.5, vec3(0.1, 0.42, 1.0), vec3(0.06, 0.68, 0.45), vec3(0.76, 0.52, 0.96), vec3(0.4, 0.55, 0.95)), second * (1.0 - smoothstep(0.25, 0.7, top)));
+  c = mix(c, ramp(corner * 1.9, vec3(1.0, 0.5, 0.05), vec3(1.0, 0.55, 0.2), vec3(0.35, 0.55, 0.95), vec3(0.45, 0.5, 0.95)), third * (1.0 - smoothstep(0.12, 0.5, corner)));
+  return c;
+}
+
 vec3 turnHue(vec3 c, float angle) {
   vec3 axis = vec3(0.57735);
   return c * cos(angle) + cross(axis, c) * sin(angle) + axis * dot(axis, c) * (1.0 - cos(angle));
@@ -159,8 +180,8 @@ vec3 mediaColor(vec2 pos, float lodCells, float line, out float light) {
   vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
   light = step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
   vec3 c = uMode == 2 ? mix(m.rgb, clamp(turnHue(m.rgb, 2.1) * 1.25, 0.0, 1.0), line)
-                      : mix(mix(uInk, uPaper, light), uAccent, line);
-  return mix(uBg, c, m.a);
+                      : mix(mix(uInk, paper, light), uAccent, line);
+  return mix(ground, c, m.a);
 }
 
 void main() {
@@ -286,26 +307,31 @@ void main() {
     aa = 0.75 / small;
   }
 
+  // Light forms take the glow of the place they are in, and a dim glow lies behind
+  paper = mix(uPaper, glowAt(pos), uGlow);
+  float lit = 1.0 - smoothstep(0.85, 1.4, length(pow(abs(p), vec2(1.5))));
+  ground = mix(uBg, glowAt(p), 0.34 * lit * uGlow);
+
   vec3 color;
   float light;
   if (uMode == 0) {
     // Dark and light change over through the background colour, never in one jump
     light = step(0.0, sum);
-    color = mix(uBg, light > 0.5 ? uPaper : uInk, smoothstep(0.0, 0.22, abs(sum)));
+    color = mix(ground, light > 0.5 ? paper : uInk, smoothstep(0.0, 0.06, abs(sum)));
     if (hash(dotId + 31.0) < uChaos * 0.09) color = uAccent;
 
     // Receptors: dots with a ring and a pupil
     if (hash(dotId + 53.0) < uChaos * 0.4 && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
-      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
+      color = mix(mix(paper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
       color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
     }
 
     // The calm core dissolves around a dark line
-    float calm = 1.0 - uChaos;
+    float calm = (1.0 - uChaos) * (1.0 - 0.7 * uGlow);
     float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(pos.x)) : 1.0;
     float round_ = smoothstep(-0.12, 0.25, length(pos * vec2(1.0, uRes.y / uRes.x)));
-    color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
-    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * 0.6) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
+    color = mix(ground, color, mix(1.0, mix(tall, round_, uRound), calm));
+    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * 0.6) color = mix(color, mix(ground, uInk, 0.65), calm * (1.0 - uRound));
   } else {
     // Thin lines where the wave crosses set heights, like contours on a map
     float step_ = uBands * 0.5, crossing = abs(fract(stirred * step_) - 0.5) / step_;
@@ -313,7 +339,7 @@ void main() {
 
     // Receptors: a ring and a pupil in the opposite colour
     if (uMode == 1 && hash(dotId + 53.0) < uChaos * 0.3 * uShift && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
-      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
+      color = mix(mix(paper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
       color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
     }
   }
@@ -321,12 +347,12 @@ void main() {
   // Shine: edges turn away from the light, with a glint on each form
   vec2 g = abs(q) / radius;
   float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
-  color = mix(color, uBg, uShine * 0.6 * light * min(1.0, g.x * g.x));
-  color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
+  color = mix(color, ground, uShine * 0.6 * light * min(1.0, g.x * g.x));
+  color = mix(color, mix(paper, vec3(1.0), 0.6), uShine * glint);
 
   // Edge fade closes in from the corners. Fried holds out longer than the rest.
   float amount = max(0.0, uFade - 0.35 * uAllover) / (1.0 - 0.35 * uAllover);
   float away = length(pow(abs(vec2(colX, rowY)), vec2(1.5)));
   float fade = 1.0 - smoothstep(0.0, 0.15, amount) * smoothstep(mix(1.15, 0.2, amount), mix(1.55, 0.95, amount), away);
-  outColor = vec4(mix(uBg, color, cover * fade), 1.0);
+  outColor = vec4(mix(ground, color, cover * fade), 1.0);
 }`;
