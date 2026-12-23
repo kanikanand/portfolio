@@ -43,7 +43,7 @@ export const PALETTES = {
 };
 
 export const DEFAULTS = {
-  load: 0, shape: "rib",
+  load: 0, shape: "circle",
   distortion: 0.9, complexity: 1, trail: 0.06, loop: loopAt(0),
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1, shift: 0.8, bend: 0.8,
   ...PALETTES.Magenta,

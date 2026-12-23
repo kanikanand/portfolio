@@ -37,7 +37,7 @@ vec2 rowAt(float y) {
   vec2 centred = vec2(warp(y, uRows, WY), density(y, uRows, WY));
   if (uStack == 0.0) return centred;
   float s = abs(y), c = uPinch * 0.12;
-  float n = 2.0 * warp(1.0, uRows, WY) / (1.0 + c);
+  float n = 1.75 * warp(1.0, uRows, WY) / (1.0 + c);
   vec2 stacked = vec2(sign(y) * n * (s + c * pow(s, 2.2)), n * (1.0 + 2.2 * c * pow(s, 1.2)));
   return mix(centred, stacked, uStack);
 }
@@ -197,11 +197,15 @@ void main() {
   float reached = 1.0, height = abs(rowY), flare = 0.0;
   state.r *= mix(1.0, 0.2, uRound);
   if (uStack > 0.0) {
-    reached = smoothstep(-0.009, 0.006, uPhase - height);
+    reached = smoothstep(-0.02, 0.016, uPhase - height);
     vec4 graph = curve(height, 0);
     float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
     vec4 band = curve(height, 4);
-    float high = reached * (rowY > 0.0 ? band.r : band.g);
+    // A band swells past its size as it lands and settles back. After that a slow
+    // swell keeps rolling outwards through all of them.
+    float since = max(0.0, uPhase - height);
+    float roll = 1.0 + 0.45 * exp(-22.0 * since) + 0.16 * sin((height * 2.5 - uPhase * 4.0) * TAU);
+    float high = reached * roll * (rowY > 0.0 ? band.r : band.g);
     vec4 stacked = mix(graph, state, 0.85) * reached;
     stacked.r = high * (0.75 + 0.4 * kick);
     flare = 0.34 * uDistortion * stacked.r * uStack;
@@ -256,7 +260,6 @@ void main() {
     if (pick < fine * 0.35 && min(cellPx.x, cellPx.y) > 21.0) split = vec2(3.0);
     if (min(cellPx.x / split.x, cellPx.y / split.y) < 5.0) split = vec2(cellPx.x > 2.0 * cellPx.y ? 2.0 : 1.0, 1.0);
   }
-  if (uShape == 1 && split.x < 2.0) split.x = 2.0;  // ribs are slim, so two to a cell
   vec2 inCell = vec2(fract(u), fract(v)) * split;
   vec2 sub = min(floor(inCell), split - 1.0);
   vec2 q = inCell - sub - 0.5;
@@ -301,8 +304,8 @@ void main() {
     vec2 at = abs(q) * box, half_ = box * radius;
     float d;
     if (uShape == 1) {
-      // Ribs join up down a column, until something shortens them
-      d = max(at.x - half_.x * 0.86, at.y - 0.51 * box.y);
+      // Upright bars with a gap at each end, so each one is seen to move
+      d = max(at.x - half_.x * 0.9, at.y - half_.y * 0.94);
     } else if (uShape == 3) {
       d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
     } else {

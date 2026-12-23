@@ -51,13 +51,13 @@ function bandsFrom(events, side, intricate) {
   return marks.map(([place, size], i) => {
     const before = marks[i - 1]?.[0] ?? -place, after = marks[i + 1]?.[0] ?? 2 - place;
     const room = Math.min(place - before, after - place) / 2;
-    return [place, 0.55 + 0.45 * size, Math.min(0.075, room * (0.4 + 0.75 * size))];
+    return [place, 0.55 + 0.45 * size, Math.min(0.085, room * (0.55 + 0.7 * size))];
   });
 }
 
-// Bands taper, so their ends step in and out from row to row
+// Bands rise and fall like a wave, so their ends step in and out from row to row
 const bandAt = (bands, t) => bands.reduce((most, [place, reach, half]) =>
-  Math.max(most, reach * (1 - smooth(half * 0.3, half, Math.abs(t - place)))), 0);
+  Math.max(most, reach * (1 - smooth(0, half * 1.15, Math.abs(t - place)))), 0);
 
 const layers = (fn) => Array.from({ length: LAYERS }, (_, k) => fn(k));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -98,7 +98,7 @@ export const STATES = {
       [0.56, 0.4, 0.05, 0.02], [0.66, 0.85, 0.08, 0.02], [0.73, 0.25, 0.04, 0.02], [0.92, 1.18, 0.17, 0.03],
     ],
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
-    loop: 14, motion: { round: 0.7, ripple: 0.55, lean: 0.4, stack: 0.42, allover: 0.3 },
+    loop: 14, motion: { round: 0.7, ripple: 0.55, lean: 0.6, stack: 0.42, allover: 0.3 },
     // Builds with the wait, then overshoots the other way as the reward lands
     lean(t) {
       return this.events.reduce((sum, [peak, amp, rise]) => {
@@ -187,7 +187,7 @@ export function motionAt(load, t) {
     detail: m.detail,
     ripples: regulated.ripples(t).map(([age, strength]) => [age, strength * m.ripple]),
     allover: m.allover,
-    lean: m.lean * anticipation.lean(t) - 0.55 * m.jolt * curveOf(STATES.fried, t),
+    lean: m.lean * anticipation.lean(t) - 0.25 * m.jolt * curveOf(STATES.fried, t),
   };
 }
 
