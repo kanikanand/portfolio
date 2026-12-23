@@ -196,7 +196,7 @@ void main() {
   float reached = 1.0, height = abs(rowY), flare = 0.0;
   state.r *= mix(1.0, 0.2, uRound);
   if (uStack > 0.0) {
-    reached = smoothstep(-0.02, 0.012, uPhase - height);
+    reached = smoothstep(-0.009, 0.006, uPhase - height);
     vec4 graph = curve(height, 0);
     float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
     float high = reached * pow(graph.a, 1.3);

@@ -1,7 +1,7 @@
 // The states of the dopamine load slider. Each leads to the next: regulated
 // dopamine builds anticipation, which leads to stacking and finally to fried
-// receptors. Regulated, Stacking and
-// Fried are traced from the concept charts, and the others follow their style.
+// receptors. Regulated and Fried are traced from the concept charts. Stacking
+// keeps its chart's timing with uneven heights, and Anticipating follows the style.
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
 //
@@ -41,10 +41,11 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 //   weights  strength of each layer
 //   fine     share of dots that split into smaller dots
 //   chaos    broken symmetry, twitching, receptors and accent colour
-// The keys are the working names from the concept charts. `name` is what people see.
+// The two ends are steady: one at rest, one maxed out. The two in the middle are
+// unstable, with abrupt builds and an uneven mix of highs and lows.
 export const STATES = {
   regulated: {
-    number: "01", name: "Touch grass", note: "A ripple, then back to calm. Unbothered.",
+    number: "01", name: "Regulated", note: "At rest. A ripple, then back to calm.",
     events: [
       [0.103, 1.217, 0.045, 0.092],
       [0.355, 0.75, 0.051, 0.092],
@@ -65,8 +66,12 @@ export const STATES = {
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
   anticipation: {
-    number: "02", name: "Lowkey hyped", note: "Tensing up for the drop. Wait for it.",
-    events: [[0.2, 0.75, 0.17, 0.05], [0.45, 0.85, 0.18, 0.05], [0.68, 0.95, 0.16, 0.05], [0.9, 1.1, 0.15, 0.05]],
+    number: "02", name: "Anticipating", note: "Teases and false starts. Builds up, then cuts out.",
+    // Teases and false starts around two real builds, each cut off short
+    events: [
+      [0.1, 0.35, 0.08, 0.02], [0.2, 0.7, 0.08, 0.02], [0.3, 0.22, 0.05, 0.02], [0.47, 1.1, 0.15, 0.025],
+      [0.56, 0.4, 0.05, 0.02], [0.66, 0.85, 0.08, 0.02], [0.73, 0.25, 0.04, 0.02], [0.92, 1.18, 0.17, 0.03],
+    ],
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
     loop: 14, motion: { round: 0.5, lean: 1 },
     // Builds with the wait, then overshoots the other way as the reward lands
@@ -77,24 +82,28 @@ export const STATES = {
       }, 0);
     },
     layersAt(t) {
-      const wait = clamp(this.lean(t));
-      return { weights: layers((k) => (k < 4 ? 0.3 * wait : 0)), fine: 0.12 * wait, chaos: 0 };
+      // Each build wakes its own three layers, so no two look alike
+      const builds = this.events.map((e) => pulse(e, this.shape, t));
+      const weights = layers((k) => clamp(builds[k % 8] * 0.8 + builds[(k * 3 + 1) % 8] * 0.6));
+      const wait = clamp(Math.max(...builds));
+      return { weights, fine: 0.35 * wait, chaos: 0.15 * wait };
     },
     colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
   },
   stacking: {
-    number: "03", name: "Doomscrolling", note: "Just one more. Then one more. Then one more.",
+    number: "03", name: "Stacking", note: "Big hits and small ones, piling up faster and faster.",
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
-      .map((t) => [t, 0.67, 0.022, 0.022]),
+      .map((t, i) => [t, [0.5, 0.25, 0.8, 0.35, 1.0, 0.3, 0.65, 1.15, 0.4, 0.9, 0.3, 1.18][i], 0.022, 0.022]),
     shape: parabola,
     loop: 14, motion: { stack: 1 },
-    // 1 at every high and 0 halfway between two, however far apart they are
+    // As tall as each high, and 0 halfway between two, however far apart they are
     wave(t) {
-      const times = this.events.map(([peak]) => peak);
-      const next = times.findIndex((time) => time > t);
-      if (next === 0) return swell((times[0] - t) / times[0]);
-      if (next === -1) return swell((t - times.at(-1)) / (1 - times.at(-1)));
-      return (1 + Math.cos((2 * Math.PI * (t - times[next - 1])) / (times[next] - times[next - 1]))) / 2;
+      const ev = this.events, next = ev.findIndex(([peak]) => peak > t);
+      const [first, last] = [ev[0], ev.at(-1)];
+      if (next === 0) return (first[1] / 0.85) * swell((first[0] - t) / first[0]);
+      if (next === -1) return (last[1] / 0.85) * swell((t - last[0]) / (1 - last[0]));
+      const [a, b] = [ev[next - 1], ev[next]], x = (t - a[0]) / (b[0] - a[0]);
+      return ((x < 0.5 ? a : b)[1] / 0.85) * (1 + Math.cos(2 * Math.PI * x)) / 2;
     },
     layersAt(t) {
       const weights = this.events.map((e) => hold(e, t));
@@ -104,7 +113,7 @@ export const STATES = {
     colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", accent: "#ffd23f" },
   },
   fried: {
-    number: "04", name: "Cooked", note: "Everything hits at once and nothing lands.",
+    number: "04", name: "Fried", note: "Maxed out. Everything fires and nothing lands.",
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255]),
     shape: parabola,
