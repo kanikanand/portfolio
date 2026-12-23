@@ -15,6 +15,9 @@ Each state is made out of the one before it:
 3. **Stacking:** the bands no longer dissolve, and pile up all over
 4. **Fried:** vertical bands cut through the same pile
 
+Dark forms fuse with their dark neighbours like drops of liquid, while the light
+forms stay separate. The Fuse darks slider sets how far.
+
 Spacing and amplitude are artistic choices, not experimental values.
 
 Open `index.html` in a browser to use it. That file is generated, so don't edit

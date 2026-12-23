@@ -1,4 +1,4 @@
-import { FRAG, VERT } from "./shaders.js";
+import { BLUR, FRAG, FUSE, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
 
@@ -8,9 +8,9 @@ const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-function createProgram(gl) {
+function createProgram(gl, fragment) {
   const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -35,10 +35,14 @@ export function createRenderer(canvas, getState, onPhase) {
   const { width, height } = CANVAS;
   canvas.width = width;
   canvas.height = height;
-  const program = createProgram(gl);
+  const locate = (program) => {
+    const uniforms = {};
+    return (name) => (uniforms[name] ??= gl.getUniformLocation(program, name));
+  };
+  const program = createProgram(gl, FRAG), loc = locate(program);
+  const blur = createProgram(gl, BLUR), blurLoc = locate(blur);
+  const fuse = createProgram(gl, FUSE), fuseLoc = locate(fuse);
   gl.useProgram(program);
-  const uniforms = {};
-  const loc = (name) => (uniforms[name] ??= gl.getUniformLocation(program, name));
 
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -54,6 +58,63 @@ export function createRenderer(canvas, getState, onPhase) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc("uCurve"), 1);
+
+  // Off-screen images: the picture with its dark forms, then two at half size to
+  // blur the dark forms in. They use texture unit 2 and up.
+  function target(w, h, count) {
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.activeTexture(gl.TEXTURE2);
+    const textures = Array.from({ length: count }, (_, i) => {
+      const image = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, image);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, image, 0);
+      return image;
+    });
+    gl.drawBuffers(textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    gl.activeTexture(gl.TEXTURE0);
+    return { framebuffer, textures, w, h };
+  }
+  const full = target(width, height, 2);
+  const halves = [0, 1].map(() => target(Math.round(width / 2), Math.round(height / 2), 1));
+
+  function draw(to) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to?.framebuffer ?? null);
+    gl.viewport(0, 0, to?.w ?? width, to?.h ?? height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function bind(unit, image) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, image);
+  }
+
+  // Joins the dark forms and puts the result on the canvas
+  function finish(amount) {
+    const reach = 2 + 13 * amount;                  // blur, in canvas pixels
+    gl.useProgram(blur);
+    gl.uniform1i(blurLoc("uImage"), 2);
+    bind(2, full.textures[1]);
+    gl.uniform1f(blurLoc("uScale"), width / halves[0].w);
+    gl.uniform2f(blurLoc("uStep"), reach / width, 0);
+    draw(halves[0]);
+    bind(2, halves[0].textures[0]);
+    gl.uniform1f(blurLoc("uScale"), 1);
+    gl.uniform2f(blurLoc("uStep"), 0, reach / height);
+    draw(halves[1]);
+    gl.useProgram(fuse);
+    gl.uniform1i(fuseLoc("uImage"), 2);
+    gl.uniform1i(fuseLoc("uDark"), 3);
+    gl.uniform2f(fuseLoc("uRes"), width, height);
+    gl.uniform1f(fuseLoc("uFuse"), amount);
+    bind(2, full.textures[0]);
+    bind(3, halves[1].textures[0]);
+    draw(null);
+    gl.activeTexture(gl.TEXTURE0);
+  }
 
   let curveKey = null;
   function useCurve({ load, complexity }) {
@@ -77,11 +138,11 @@ export function createRenderer(canvas, getState, onPhase) {
 
   function render() {
     const { settings, mode } = getState();
+    gl.useProgram(program);
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings);
     const motion = motionAt(settings.load);
     for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
-    gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
     gl.uniform1i(loc("uMode"), media ? mode : 0);
@@ -89,7 +150,8 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1f(loc("uPhase"), phase);
     for (const name of FLOATS) gl.uniform1f(loc("u" + name), settings[name.toLowerCase()]);
     for (const name of COLORS) gl.uniform3fv(loc("u" + name), rgb(settings[name.toLowerCase()]));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    draw(full);
+    finish(settings.fuse);
   }
 
   function changed({ settings, mode }) {
@@ -163,7 +225,11 @@ export function createRenderer(canvas, getState, onPhase) {
       recording?.stop();
       gl.deleteTexture(texture);
       gl.deleteTexture(curve);
-      gl.deleteProgram(program);
+      for (const { framebuffer, textures } of [full, ...halves]) {
+        gl.deleteFramebuffer(framebuffer);
+        textures.forEach((image) => gl.deleteTexture(image));
+      }
+      [program, blur, fuse].forEach((p) => gl.deleteProgram(p));
     },
   };
 }

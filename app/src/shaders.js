@@ -15,7 +15,8 @@ uniform int uShape;                 // 0 circle, 1 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
-out vec4 outColor;
+layout(location = 0) out vec4 outColor;   // the image, and in alpha what fused forms must not cover
+layout(location = 1) out vec4 outDark;    // the dark forms alone, for fusing
 
 const float PI = 3.14159265, TAU = 6.2831853;
 const float WX = 0.18, WY = 0.3;    // width of the pinched zone on each axis
@@ -282,16 +283,17 @@ void main() {
   }
 
   vec3 color;
-  float light;
+  float light, detail = 0.0;                        // detail: marks that stay on top of a dark form
   if (uMode == 0) {
     light = smoothstep(-0.05, 0.05, sum);
     color = mix(uInk, uPaper, light);
-    if (hash(dotId + 31.0) < uChaos * 0.09) color = uAccent;
+    if (hash(dotId + 31.0) < uChaos * 0.09) { color = uAccent; detail = 1.0; }
 
     // Receptors: dots with a ring and a pupil
     if (hash(dotId + 53.0) < uChaos * 0.4 && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
       color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
       color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
+      detail = max(detail, 1.0 - smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
     }
 
     // The calm core dissolves around a dark line
@@ -314,5 +316,41 @@ void main() {
   float amount = max(0.0, uFade - 0.35 * uAllover) / (1.0 - 0.35 * uAllover);
   float away = length(pow(abs(vec2(colX, rowY)), vec2(1.5)));
   float fade = 1.0 - smoothstep(0.0, 0.15, amount) * smoothstep(mix(1.15, 0.2, amount), mix(1.55, 0.95, amount), away);
-  outColor = vec4(mix(uBg, color, cover * fade), 1.0);
+  float seen = cover * fade, dark = (1.0 - light) * (1.0 - detail);
+  outColor = vec4(mix(uBg, color, seen), cover * (1.0 - dark));
+  outDark = vec4(color, 1.0) * dark * seen;
+}`;
+
+// Fusing: the dark forms are blurred, and wherever enough of that blur gathers the
+// gap is filled. So neighbours grow together and notches between them close, while
+// a form on its own stays as it is.
+export const BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D uImage;
+uniform float uScale;               // size of the source against the target
+uniform vec2 uStep;                 // one standard deviation, along one axis
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(uImage, 0)) * uScale;
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -10; i <= 10; i++) {
+    float x = float(i) * 0.25, w = exp(-0.5 * x * x);
+    sum += w * texture(uImage, uv + x * uStep);
+    total += w;
+  }
+  outColor = sum / total;
+}`;
+
+export const FUSE = `#version 300 es
+precision highp float;
+uniform sampler2D uImage, uDark;
+uniform vec2 uRes;
+uniform float uFuse;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec4 image = texture(uImage, uv), dark = texture(uDark, uv);
+  float fused = smoothstep(0.4, 0.56, dark.a) * smoothstep(0.0, 0.08, uFuse) * (1.0 - image.a);
+  outColor = vec4(mix(image.rgb, dark.rgb / max(dark.a, 1e-3), fused), 1.0);
 }`;
