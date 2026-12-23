@@ -18,6 +18,9 @@ Each state is made out of the one before it:
 Dark forms fuse with their dark neighbours like drops of liquid, while the light
 forms stay separate. The Fuse darks slider sets how far.
 
+The pace builds too. Anticipating runs at the pace of Regulated with surges,
+Stacking holds the pace of those surges and stutters up to that of Fried.
+
 Spacing and amplitude are artistic choices, not experimental values.
 
 Open `index.html` in a browser to use it. That file is generated, so don't edit

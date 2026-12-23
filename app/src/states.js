@@ -106,6 +106,8 @@ export const STATES = {
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
     motion: { round: 1, rings: 0.85, stack: 0.5, dissolve: 1, flow: 0.55, fine: 0.07, chaos: 0.05 },
     layersAt(t) { return layers((k) => (this.events[k] ? 0.12 * hold(this.events[k], t) : 0)); },
+    // Regulated's pace, with a surge of spreading as each build comes in
+    tempo(t) { return 1 + 1.7 * Math.max(...this.events.map((e) => pulse(e, this.shape, t))) / 1.18; },
     colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
   },
   stacking: {
@@ -115,6 +117,12 @@ export const STATES = {
     shape: parabola,
     motion: { stack: 1, pile: 1, flow: 0.7, fine: 0.28, chaos: 0.14, allover: 0.6 }, intricate: true,
     layersAt(t) { return this.events.map((e) => 0.7 * hold(e, t)); },
+    // So much moves here that a slower pace looks as fast as those surges. After four
+    // of its big hits it stutters up to Fried's pace, in three quick beats.
+    tempo(t) {
+      const beats = [0.387, 0.585, 0.764, 0.945].flatMap((at) => [at, at + 0.015, at + 0.03]);
+      return 0.55 + 0.75 * beats.reduce((sum, at) => sum + swell((t - at) / 0.0075), 0);
+    },
     colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", accent: "#ffd23f" },
   },
   fried: {
@@ -204,6 +212,19 @@ export function motionAt(load) {
   const m = Object.fromEntries(Object.entries(STILL).map(([key, still]) =>
     [key, lerp(a.motion[key] ?? still, b.motion[key] ?? still, f)]));
   return m;
+}
+
+// How fast the playhead moves at a point in the loop, where 1 is Regulated and Fried.
+// Only the pace varies, so every moment of the loop looks the same at any speed.
+export function tempoAt(load, t) {
+  const [a, b, f] = between(load);
+  return lerp(a.tempo?.(t) ?? 1, b.tempo?.(t) ?? 1, f);
+}
+
+// How long one loop really takes, in seconds
+export function loopSeconds(load, loop) {
+  const steps = 400;
+  return loop * mean(Array.from({ length: steps }, (_, i) => 1 / tempoAt(load, (i + 0.5) / steps)));
 }
 
 export function colorsAt(load) {

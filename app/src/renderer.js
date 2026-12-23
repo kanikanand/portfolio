@@ -1,6 +1,6 @@
 import { BLUR, FRAG, FUSE, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt, tempoAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Bend"];
 const MOTIONS = ["Round", "Rings", "Stack", "Dissolve", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
@@ -59,7 +59,7 @@ export function createRenderer(canvas, getState, onPhase) {
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc("uCurve"), 1);
 
-  // Off-screen images: the picture with its dark forms, then two at half size to
+  // Off-screen images: the picture with its dark forms, then three at half size to
   // blur the dark forms in. They use texture unit 2 and up.
   function target(w, h, count) {
     const framebuffer = gl.createFramebuffer();
@@ -78,8 +78,8 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.activeTexture(gl.TEXTURE0);
     return { framebuffer, textures, w, h };
   }
-  const full = target(width, height, 2);
-  const halves = [0, 1].map(() => target(Math.round(width / 2), Math.round(height / 2), 1));
+  const full = target(width, height, 3);
+  const [half, tight, wide] = [0, 1, 2].map(() => target(Math.round(width / 2), Math.round(height / 2), 1));
 
   function draw(to) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.framebuffer ?? null);
@@ -94,24 +94,32 @@ export function createRenderer(canvas, getState, onPhase) {
 
   // Joins the dark forms and puts the result on the canvas
   function finish(amount) {
-    const reach = 2 + 13 * amount;                  // blur, in canvas pixels
     gl.useProgram(blur);
+    gl.uniform1f(blurLoc("uReach"), 0.9 * amount);
+    gl.uniform2f(blurLoc("uRes"), width, height);
+    gl.uniform1i(blurLoc("uCell"), 3);
+    bind(3, full.textures[2]);
     gl.uniform1i(blurLoc("uImage"), 2);
-    bind(2, full.textures[1]);
-    gl.uniform1f(blurLoc("uScale"), width / halves[0].w);
-    gl.uniform2f(blurLoc("uStep"), reach / width, 0);
-    draw(halves[0]);
-    bind(2, halves[0].textures[0]);
-    gl.uniform1f(blurLoc("uScale"), 1);
-    gl.uniform2f(blurLoc("uStep"), 0, reach / height);
-    draw(halves[1]);
+    [tight, wide].forEach((result, i) => {
+      gl.uniform1i(blurLoc("uTight"), i === 0 ? 1 : 0);
+      bind(2, full.textures[1]);
+      gl.uniform1f(blurLoc("uScale"), width / half.w);
+      gl.uniform2f(blurLoc("uAxis"), 1, 0);
+      draw(half);
+      bind(2, half.textures[0]);
+      gl.uniform1f(blurLoc("uScale"), 1);
+      gl.uniform2f(blurLoc("uAxis"), 0, 1);
+      draw(result);
+    });
     gl.useProgram(fuse);
     gl.uniform1i(fuseLoc("uImage"), 2);
-    gl.uniform1i(fuseLoc("uDark"), 3);
+    gl.uniform1i(fuseLoc("uTightDark"), 3);
+    gl.uniform1i(fuseLoc("uWideDark"), 4);
     gl.uniform2f(fuseLoc("uRes"), width, height);
     gl.uniform1f(fuseLoc("uFuse"), amount);
     bind(2, full.textures[0]);
-    bind(3, halves[1].textures[0]);
+    bind(3, tight.textures[0]);
+    bind(4, wide.textures[0]);
     draw(null);
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -164,7 +172,7 @@ export function createRenderer(canvas, getState, onPhase) {
   function tick(now) {
     const state = getState();
     const { settings, playing } = state;
-    const step = playing || recording ? (now - last) / 1000 / settings.loop : 0;
+    const step = playing || recording ? ((now - last) / 1000 / settings.loop) * tempoAt(settings.load, phase) : 0;
     last = now;
     phase = (phase + step) % 1;
     if (step) onPhase(phase);
@@ -225,7 +233,7 @@ export function createRenderer(canvas, getState, onPhase) {
       recording?.stop();
       gl.deleteTexture(texture);
       gl.deleteTexture(curve);
-      for (const { framebuffer, textures } of [full, ...halves]) {
+      for (const { framebuffer, textures } of [full, half, tight, wide]) {
         gl.deleteFramebuffer(framebuffer);
         textures.forEach((image) => gl.deleteTexture(image));
       }

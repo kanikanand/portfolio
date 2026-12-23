@@ -8,7 +8,7 @@ export const SLIDERS = {
     distortion: ["Distortion", 0, 1, 0.01],
     complexity: ["Complexity", 0, 1, 0.01],
     spread: ["Graph spread", 0.4, 2, 0.05],
-    loop: ["Loop length", 10, 90, 1],
+    loop: ["Base loop", 10, 90, 1],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],

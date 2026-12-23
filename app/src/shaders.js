@@ -17,6 +17,7 @@ uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
 layout(location = 0) out vec4 outColor;   // the image, and in alpha what fused forms must not cover
 layout(location = 1) out vec4 outDark;    // the dark forms alone, for fusing
+layout(location = 2) out vec4 outCell;    // width and height of the cells here, in units of 128 pixels
 
 const float PI = 3.14159265, TAU = 6.2831853;
 const float WX = 0.18, WY = 0.3;    // width of the pinched zone on each axis
@@ -319,24 +320,33 @@ void main() {
   float seen = cover * fade, dark = (1.0 - light) * (1.0 - detail);
   outColor = vec4(mix(uBg, color, seen), cover * (1.0 - dark));
   outDark = vec4(color, 1.0) * dark * seen;
+  outCell = vec4(uRes * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.0, 1.0);
 }`;
 
 // Fusing: the dark forms are blurred, and wherever enough of that blur gathers the
 // gap is filled. So neighbours grow together and notches between them close, while
-// a form on its own stays as it is.
+// a form on its own stays as it is. Two blurs are used together:
+// a tight one that joins thin strands, and one that follows the width and height of
+// the cells, so forms join sideways as readily as up and down.
 export const BLUR = `#version 300 es
 precision highp float;
-uniform sampler2D uImage;
+uniform sampler2D uImage, uCell;
 uniform float uScale;               // size of the source against the target
-uniform vec2 uStep;                 // one standard deviation, along one axis
+uniform float uReach;               // one standard deviation, as a share of a cell
+uniform vec2 uAxis;
+uniform bool uTight;
+uniform vec2 uRes;
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(uImage, 0)) * uScale;
+  vec2 cell = texture(uCell, uv).rg * 128.0;
+  if (uTight) cell = vec2(min(cell.x, cell.y));
+  vec2 step_ = uAxis * clamp(cell * uReach, 2.0, 32.0) / uRes;
   vec4 sum = vec4(0.0);
   float total = 0.0;
   for (int i = -10; i <= 10; i++) {
     float x = float(i) * 0.25, w = exp(-0.5 * x * x);
-    sum += w * texture(uImage, uv + x * uStep);
+    sum += w * texture(uImage, uv + x * step_);
     total += w;
   }
   outColor = sum / total;
@@ -344,13 +354,14 @@ void main() {
 
 export const FUSE = `#version 300 es
 precision highp float;
-uniform sampler2D uImage, uDark;
+uniform sampler2D uImage, uTightDark, uWideDark;
 uniform vec2 uRes;
 uniform float uFuse;
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec4 image = texture(uImage, uv), dark = texture(uDark, uv);
+  vec4 image = texture(uImage, uv), dark = texture(uTightDark, uv), wide = texture(uWideDark, uv);
+  if (wide.a > dark.a) dark = wide;
   float fused = smoothstep(0.4, 0.56, dark.a) * smoothstep(0.0, 0.08, uFuse) * (1.0 - image.a);
   outColor = vec4(mix(image.rgb, dark.rgb / max(dark.a, 1e-3), fused), 1.0);
 }`;
