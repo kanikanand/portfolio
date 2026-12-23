@@ -32,7 +32,21 @@ const STILL = {
   stack: 0,     // the graph runs outwards from the centre
   speed: 1,     // whole turns of each layer per loop
   detail: 1,    // fineness of the layers
+  allover: 0,   // fill the corners
+  jolt: 0,      // the whole grid lurches with each hit
 };
+
+// Bands along the graph, one for each hit. Hits land above and below the centre
+// in turn (side 0 and 1), and a bigger hit leaves a thicker, deeper band.
+function bands(events, side, t) {
+  const mine = events.filter((_, i) => i % 2 === side);
+  const biggest = Math.max(...events.map(([, amp]) => amp));
+  return mine.reduce((sum, [peak, amp], i) => {
+    const room = Math.min(peak - (mine[i - 1]?.[0] ?? -peak), (mine[i + 1]?.[0] ?? 2 - peak) - peak) / 2;
+    const size = amp / biggest, half = Math.min(0.075, room * (0.3 + 0.6 * size));
+    return sum + (0.65 + 0.35 * size) * (1 - smooth(half * 0.65, half, Math.abs(t - peak)));
+  }, 0);
+}
 
 const layers = (fn) => Array.from({ length: LAYERS }, (_, k) => fn(k));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -53,27 +67,27 @@ export const STATES = {
       [0.89, 0.614, 0.053, 0.11],
     ],
     shape: swell,
-    loop: 16, motion: { round: 1, ripple: 1 },
+    loop: 16, motion: { round: 1, ripple: 1, allover: 0.75 },
     layersAt: () => ({ weights: layers(() => 0), fine: 0, chaos: 0 }),
     // [age, strength] of the ripple from each stimulus. Ages wrap around the
     // loop, and each ripple has faded before the next stone lands.
     ripples(t) {
       return this.events.map(([peak, amp, rise]) => {
         const age = (((t - peak + rise) % 1) + 1) % 1;
-        return [age, amp * smooth(0, rise, age) * (1 - smooth(0.12, 0.25, age))];
+        return [age, amp * smooth(0, rise, age) * (1 - smooth(0.16, 0.29, age))];
       });
     },
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
   anticipation: {
-    number: "02", name: "Anticipating", note: "Teases and false starts. Builds up, then cuts out.",
+    number: "02", name: "Anticipating", note: "Small pulls at the edges. Something is coming.",
     // Teases and false starts around two real builds, each cut off short
     events: [
       [0.1, 0.35, 0.08, 0.02], [0.2, 0.7, 0.08, 0.02], [0.3, 0.22, 0.05, 0.02], [0.47, 1.1, 0.15, 0.025],
       [0.56, 0.4, 0.05, 0.02], [0.66, 0.85, 0.08, 0.02], [0.73, 0.25, 0.04, 0.02], [0.92, 1.18, 0.17, 0.03],
     ],
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
-    loop: 14, motion: { round: 0.5, lean: 1 },
+    loop: 14, motion: { round: 0.7, ripple: 0.55, lean: 0.4, stack: 0.42, allover: 0.3 },
     // Builds with the wait, then overshoots the other way as the reward lands
     lean(t) {
       return this.events.reduce((sum, [peak, amp, rise]) => {
@@ -82,29 +96,17 @@ export const STATES = {
       }, 0);
     },
     layersAt(t) {
-      // Each build wakes its own three layers, so no two look alike
-      const builds = this.events.map((e) => pulse(e, this.shape, t));
-      const weights = layers((k) => clamp(builds[k % 8] * 0.8 + builds[(k * 3 + 1) % 8] * 0.6));
-      const wait = clamp(Math.max(...builds));
-      return { weights, fine: 0.35 * wait, chaos: 0.15 * wait };
+      const held = this.events.map((e) => hold(e, t)), load = mean(held);
+      return { weights: layers((k) => 0.32 * (held[k] ?? 0)), fine: 0.16 * load, chaos: 0.12 * load };
     },
     colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
   },
   stacking: {
-    number: "03", name: "Stacking", note: "Big hits and small ones, piling up faster and faster.",
+    number: "03", name: "Stacking", note: "Thick hits and thin ones, piling up faster and faster.",
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
       .map((t, i) => [t, [0.5, 0.25, 0.8, 0.35, 1.0, 0.3, 0.65, 1.15, 0.4, 0.9, 0.3, 1.18][i], 0.022, 0.022]),
     shape: parabola,
     loop: 14, motion: { stack: 1 },
-    // As tall as each high, and 0 halfway between two, however far apart they are
-    wave(t) {
-      const ev = this.events, next = ev.findIndex(([peak]) => peak > t);
-      const [first, last] = [ev[0], ev.at(-1)];
-      if (next === 0) return (first[1] / 0.85) * swell((first[0] - t) / first[0]);
-      if (next === -1) return (last[1] / 0.85) * swell((t - last[0]) / (1 - last[0]));
-      const [a, b] = [ev[next - 1], ev[next]], x = (t - a[0]) / (b[0] - a[0]);
-      return ((x < 0.5 ? a : b)[1] / 0.85) * (1 + Math.cos(2 * Math.PI * x)) / 2;
-    },
     layersAt(t) {
       const weights = this.events.map((e) => hold(e, t));
       const load = mean(weights);
@@ -117,7 +119,7 @@ export const STATES = {
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255]),
     shape: parabola,
-    loop: 10, motion: { speed: 3, detail: 1.45 },
+    loop: 10, motion: { speed: 3, detail: 1.45, allover: 1, jolt: 1 },
     layersAt(t) {
       const load = mean(this.events.map((e) => hold(e, t)));
       return { weights: layers(() => 0.8 + 0.2 * load), fine: 0.65 + 0.3 * load, chaos: 0.6 + 0.4 * load };
@@ -173,7 +175,8 @@ export function motionAt(load, t) {
     speed: Math.round(m.speed),                     // whole turns, so loops still join
     detail: m.detail,
     ripples: regulated.ripples(t).map(([age, strength]) => [age, strength * m.ripple]),
-    lean: m.lean * anticipation.lean(t),
+    allover: m.allover,
+    lean: m.lean * anticipation.lean(t) - 0.55 * m.jolt * curveOf(STATES.fried, t),
   };
 }
 
@@ -189,6 +192,15 @@ export function colorsAt(load) {
     Math.round(lerp(channel(a.colors[key], i), channel(b.colors[key], i), f)).toString(16).padStart(2, "0")).join("")]));
 }
 
+// How far the bands reach at each distance from the centre, above or below it
+function outline(load, side, t) {
+  const [a, b, f] = between(load);
+  const of = (state) => (state.motion.stack ? bands(state.events, side, t) : 0);
+  const share = [a.motion.stack ? 1 - f : 0, b.motion.stack ? f : 0];
+  const total = share[0] + share[1];
+  return total ? (of(a) * share[0] + of(b) * share[1]) / total : 0;
+}
+
 // 0..1, for the fill behind the graph
 export function complexity(load, t) {
   const amount = ({ weights, fine, chaos }) => 0.4 * mean(weights) + 0.3 * fine + 0.3 * chaos;
@@ -198,16 +210,17 @@ export function complexity(load, t) {
 }
 
 export const CURVE_SAMPLES = 1024;
-export const CURVE_ROWS = 1 + LAYERS / 4;
+export const CURVE_ROWS = 2 + LAYERS / 4;
 
-// Lookup texture for the shader. Row 0 is [response, fine, chaos, wave] and the
-// other rows hold the layer weights, four to a pixel.
+// Lookup texture for the shader. Row 0 is [response, fine, chaos, 0], the next
+// rows hold the layer weights, four to a pixel, and the last is [bands above,
+// bands below, 0, 0].
 export function curveData(load) {
   const data = new Float32Array(CURVE_SAMPLES * CURVE_ROWS * 4);
   for (let i = 0; i < CURVE_SAMPLES; i++) {
     const t = (i + 0.5) / CURVE_SAMPLES;
     const { weights, fine, chaos } = layersAt(load, t);
-    [response(load, t), fine, chaos, STATES.stacking.wave(t), ...weights].forEach((value, n) => {
+    [response(load, t), fine, chaos, 0, ...weights, outline(load, 0, t), outline(load, 1, t)].forEach((value, n) => {
       data[(Math.floor(n / 4) * CURVE_SAMPLES + i) * 4 + (n % 4)] = value;
     });
   }

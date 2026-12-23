@@ -5,8 +5,8 @@ The canvas is 1080 × 1350 px. One slider raises the dopamine load through four
 states that lead into each other, blending their graphs and motion in between.
 
 1. **Regulated:** at rest. Each stimulus is a stone in water, spreading and settling
-2. **Anticipating:** uneven builds and false starts tighten the grid, then cut out
-3. **Stacking:** big and small hits run outwards from the core, closer and closer
+2. **Anticipating:** the ring is still there, with subtle bands pulling at its sides
+3. **Stacking:** thick and thin bands pile outwards from the core, above and below in turn
 4. **Fried:** maxed out. Every layer runs everywhere, and cells split into receptors
 
 The ends are steady and the middle two are unstable.

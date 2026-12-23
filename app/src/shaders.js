@@ -11,7 +11,7 @@ uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform vec2 uRipples[4];           // age and strength
-uniform float uRound, uStack, uLean;   // see motionAt() in states.js
+uniform float uRound, uStack, uLean, uAllover;   // see motionAt() in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -71,7 +71,7 @@ vec2 drift(vec2 p) {
 vec2 moveAt(vec2 p) { return water(p).xy + drift(p); }
 
 vec4 curve(float t, int line) {
-  float y = (float(line) + 0.5) / 4.0;
+  float y = (float(line) + 0.5) / 5.0;
   return mix(texture(uCurve, vec2(t, y)), texture(uCurve, vec2(0.0, y)), uLetGo);
 }
 
@@ -191,15 +191,17 @@ void main() {
   float t = max(0.0, uPhase - abs(rowY) * uTrail);
   vec4 state = curve(t, 0);
 
-  // In Stacking the graph runs outwards from the middle, up and down alike, so a
-  // row's distance from the centre is its place on it. Rows wait for the playhead, then keep their high and gather layers as later hits land.
+  // Bands: the graph runs outwards from the middle, with hits above and below it
+  // in turn, so a row's distance from the centre is its place in time. Rows wait
+  // for the playhead, then keep their band and gather layers as later hits land.
   float reached = 1.0, height = abs(rowY), flare = 0.0;
   state.r *= mix(1.0, 0.2, uRound);
   if (uStack > 0.0) {
     reached = smoothstep(-0.009, 0.006, uPhase - height);
     vec4 graph = curve(height, 0);
     float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
-    float high = reached * pow(graph.a, 1.3);
+    vec4 band = curve(height, 4);
+    float high = reached * (rowY > 0.0 ? band.r : band.g);
     vec4 stacked = mix(graph, state, 0.4) * reached;
     stacked.r = high * (0.75 + 0.4 * kick);
     flare = 0.34 * uDistortion * stacked.r * uStack;
@@ -345,6 +347,6 @@ void main() {
   }
 
   // Calm states leave the corners empty. Chaos fills the frame.
-  float fade = 1.0 - uFade * (1.0 - min(1.0, 1.7 * chaos)) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
+  float fade = 1.0 - uFade * (1.0 - max(uAllover, min(1.0, 1.7 * chaos))) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
   outColor = vec4(mix(uBg, color, cover * fade), 1.0);
 }`;
