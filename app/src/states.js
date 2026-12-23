@@ -5,8 +5,8 @@
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
 //
-// Between two stops, one graph shrinks while the next grows, so each stop keeps
-// its own pattern of peaks.
+// Between two stops the peaks and bands of one move and grow into those of the
+// next, so the change is gradual and each stop keeps its own pattern.
 //
 // Nothing pulses. The graph is laid out from the centre to the edges and flows
 // outwards at one steady speed, so highs and lows show in which parts of the
@@ -97,7 +97,7 @@ export const STATES = {
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
   anticipation: {
-    number: "02", name: "Anticipating", note: "Small bands disturb the calm, then dissolve.",
+    number: "02", name: "Anticipating", ease: 1.3, note: "Small bands disturb the calm, then dissolve.",
     // Teases and false starts around two real builds, each cut off short
     events: [
       [0.1, 0.35, 0.08, 0.035], [0.2, 0.7, 0.08, 0.035], [0.3, 0.22, 0.05, 0.035], [0.47, 1.1, 0.15, 0.04],
@@ -132,20 +132,57 @@ export const STOPS = Object.values(STATES);
 
 const lerp = (a, b, f) => a + (b - a) * f;
 
-// The two stops around a load, and how far it is from the first to the second
+// The two stops around a load, and how far it is from the first to the second.
+// `ease` starts a change sooner where it would otherwise all happen at the end.
 function between(load) {
   const i = Math.min(STOPS.length - 2, Math.floor(load));
-  return [STOPS[i], STOPS[i + 1], load - i];
+  return [STOPS[i], STOPS[i + 1], 1 - (1 - (load - i)) ** (STOPS[i].ease ?? 1)];
 }
 
-// Pulses never overlap within one graph, so a sum keeps every peak
-const curveOf = (events, shape, t) => events.reduce((sum, e) => sum + pulse(e, shape, t), 0);
+// Turns one list of marks into another, each mark being [place, size, ...]. Marks
+// move into their nearest counterpart, in order. The ones left over in the longer
+// list grow in place, one after another, so nothing is swapped.
+function pairUp(few, many) {
+  // cost[i][j]: the least total movement for the first i of few within the first j of many
+  const cost = few.map(() => []);
+  const at = (i, j) => (i < 0 ? 0 : j < i ? Infinity : cost[i][j]);
+  few.forEach((a, i) => many.forEach((b, j) => {
+    cost[i][j] = Math.min(at(i, j - 1), at(i - 1, j - 1) + Math.abs(a[0] - b[0]));
+  }));
+  const partner = new Map();
+  for (let i = few.length - 1, j = many.length - 1; i >= 0; j--) {
+    if (j > i && at(i, j - 1) === at(i, j)) continue;
+    partner.set(j, few[i--]);
+  }
+  return partner;
+}
+
+function morph(from, to, f) {
+  if (f === 0) return from;
+  if (f === 1) return to;
+  if (from.length > to.length) return morph(to, from, 1 - f);
+  const partner = pairUp(from, to), extra = to.length - from.length;
+  let k = 0;
+  return to.map((mark, j) => {
+    const old = partner.get(j);
+    if (old) return mark.map((v, n) => lerp(old[n], v, f));
+    const start = extra > 1 ? (0.5 * k++) / (extra - 1) : 0, grown = clamp((f - start) / 0.5);
+    return mark.map((v, n) => (n === 0 ? v : v * grown));
+  });
+}
+
+// The peaks at this load, as they turn from one stop's into the next's
+function eventsAt(load, complexity) {
+  const [a, b, f] = between(load);
+  return morph(atComplexity(a.events, complexity), atComplexity(b.events, complexity), f);
+}
 
 // The graph itself, ready to be read at any time
 function graphAt(load, complexity) {
   const [a, b, f] = between(load);
-  const [x, y] = [a, b].map((stop) => atComplexity(stop.events, complexity));
-  return (t) => Math.max(curveOf(x, a.shape, t) * (1 - f), curveOf(y, b.shape, t) * f);
+  const events = eventsAt(load, complexity).filter(([, amp, rise, fall]) => amp > 0 && rise > 0 && fall > 0);
+  const shape = (x) => lerp(a.shape(x), b.shape(x), f);
+  return (t) => events.reduce((most, e) => Math.max(most, pulse(e, shape, t)), 0);
 }
 
 // Layers build along the graph, then ease off again so its end meets its start
@@ -158,16 +195,15 @@ function layersAt(load, t) {
 
 // [time, strength] of every stimulus that shows at this load
 export function stimuli(load, complexity) {
-  const [a, b, f] = between(load);
-  const of = (stop, share) => stop.events.map(([t], i) => [t, share * (0.2 + 0.8 * shown(stop.events, i, complexity))]);
-  return [...(f < 1 ? of(a, 1 - f) : []), ...(f > 0 ? of(b, f) : [])];
+  const all = eventsAt(load, 1);
+  return eventsAt(load, complexity).map(([t, amp], i) => [t, all[i][1] > 0 ? 0.2 + 0.8 * Math.min(1, amp / all[i][1]) : 0]);
 }
 
 export function motionAt(load) {
   const [a, b, f] = between(load);
   const m = Object.fromEntries(Object.entries(STILL).map(([key, still]) =>
     [key, lerp(a.motion[key] ?? still, b.motion[key] ?? still, f)]));
-  return { ...m, speed: Math.round(m.speed) };      // whole turns, so loops still join
+  return m;
 }
 
 export function colorsAt(load) {
@@ -180,10 +216,11 @@ export function colorsAt(load) {
 // How far the bands reach along the graph, above or below the centre
 function outlineAt(load, side, complexity) {
   const [a, b, f] = between(load);
-  const parts = [[a, 1 - f], [b, f]].filter(([stop, share]) => stop.motion.stack && share > 0)
-    .map(([stop, share]) => [bandsFrom(stop, side, complexity), share]);
-  const total = parts.reduce((sum, [, share]) => sum + share, 0) || 1;
-  return (t) => parts.reduce((sum, [bands, share]) => sum + bandAt(bands, t) * share, 0) / total;
+  const of = (stop) => (stop.motion.stack ? bandsFrom(stop, side, complexity) : []);
+  const [x, y] = [of(a), of(b)];
+  // Before Anticipating there are no bands yet. Its own set comes in as a whole.
+  const bands = x.length ? morph(x, y, f) : y;
+  return (t) => bandAt(bands.filter(([, , half]) => half > 0), t);
 }
 
 export const layerGain = (complexity) => 0.25 + 0.95 * complexity;

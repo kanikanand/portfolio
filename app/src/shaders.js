@@ -63,14 +63,22 @@ float bandsAt(float away, bool first) {
   return reach * mix(1.0, dissolved, uDissolve);
 }
 
-// The same hits as broad stripes, for Fried
+// The same hits as broad stripes, for Fried. They start thin and widen.
 float stripe(float away, bool first) {
   vec4 one = curve(uPhase - 0.62 * outward(away), 4);
-  return smoothstep(0.5, 0.56, first ? one.r : one.g);
+  return smoothstep(mix(1.0, 0.5, uCross), mix(1.06, 0.56, uCross), first ? one.r : one.g);
 }
 
-// Whole turns per loop, so every layer meets itself at the loop point
-float spin(int k) { return (k % 2 == 0 ? 1.0 : -1.0) * float(1 + k % 3) * uSpeed * uPhase * TAU; }
+// Each layer's phase, and how strongly it shows. It makes whole turns per loop, so
+// it meets itself at the loop point. Between two speeds both are blended, which
+// keeps that true and never snaps from one to the other.
+vec2 spin(int k) {
+  float turn = (k % 2 == 0 ? 1.0 : -1.0) * float(1 + k % 3) * uPhase * TAU;
+  float slow = turn * floor(uSpeed), part = fract(uSpeed);
+  if (part == 0.0) return vec2(slow, 1.0);
+  vec2 both = mix(vec2(cos(slow), sin(slow)), vec2(cos(slow + turn), sin(slow + turn)), part);
+  return vec2(atan(both.y, both.x + 1e-6), length(both));
+}
 
 // Distance from the centre line to column number (x) and its slope (y)
 vec2 columnAt(float x, float extent) {
@@ -108,7 +116,8 @@ float layersAt(vec2 pos) {
     float wave = dot(a, vec2(cos(angle), 1.25 * sin(angle))) * (4.0 + 1.7 * n) * uDetail;
     // Mirrored left to right and top to bottom until uChaos pulls it apart
     wave += uChaos * 2.2 * sin(pos.x * 1.7 + pos.y * 2.3 + n);
-    sum += weights[k] * 0.5 * sin(wave + spin(k));
+    vec2 turn = spin(k);
+    sum += weights[k] * 0.5 * turn.y * sin(wave + turn.x);
   }
   return sum;
 }
@@ -120,7 +129,7 @@ float layersAt(vec2 pos) {
 float rings(vec2 pos) {
   if (uRings == 0.0) return 0.0;
   float r = length(pos * vec2(1.0, uRes.y / uRes.x)), t = timeAt(r);
-  float needed = mix(0.03, 1.25, smoothstep(0.1, 1.45, r));
+  float needed = mix(0.03, 1.25, smoothstep(0.1, 1.45, r)) + max(0.0, 0.85 - uRings);   // thinner as they give way
   float light = smoothstep(needed, needed + 0.06, curve(t, 0).r);
   float dark = smoothstep(needed, needed + 0.06, curve(t + 0.13, 0).r) * (1.0 - light) * (1.0 - smoothstep(0.7, 0.8, r));
   return uRings * (light - dark);
@@ -200,8 +209,9 @@ void main() {
   for (int i = 1; i <= BENDS; i++) {
     float n = float(i), w = weights[i - 1];
     bendFreq[i] = 3.0 + 2.1 * n;
-    bendAmp[i] = w * 0.17;
-    bendPhase[i] = n * 1.9 + abs(rowY) * (2.0 + 1.5 * n) * uDetail + spin(i) + uChaos * side * n;
+    vec2 turn = spin(i);
+    bendAmp[i] = w * 0.17 * turn.y;
+    bendPhase[i] = n * 1.9 + abs(rowY) * (2.0 + 1.5 * n) * uDetail + turn.x + uChaos * side * n;
     total += bendAmp[i];
   }
   float scale = uDistortion * min(1.0, 0.88 / total);
@@ -261,7 +271,7 @@ void main() {
   if (uCross > 0.0) {
     float torn = 0.035 * layersAt(pos);
     float across = stripe(abs(pos.y) + torn, pos.y > 0.0), down = stripe(abs(pos.x) * 1.15 + torn, pos.x > 0.0);
-    sum *= (1.0 - 2.0 * uCross * down) * (1.0 - 2.0 * uCross * across);
+    sum *= (1.0 - 2.0 * down) * (1.0 - 2.0 * across);
   }
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 

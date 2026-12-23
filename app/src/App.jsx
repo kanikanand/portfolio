@@ -109,6 +109,25 @@ export default function App() {
     ...s, ...(sameColors(s, colorsAt(s.load)) && colorsAt(load)), load,
   }));
 
+  // Clicking a state glides there through everything in between
+  const glide = useRef(0);
+  const stopGlide = () => cancelAnimationFrame(glide.current);
+  useEffect(() => stopGlide, []);
+
+  function glideTo(target) {
+    stopGlide();
+    const from = settings.load, length = 2500 * Math.abs(target - from) ** 0.6;
+    if (!length || matchMedia("(prefers-reduced-motion: reduce)").matches) return setLoad(target);
+    let start;
+    const step = (now) => {
+      start ??= now;
+      const x = Math.min(1, (now - start) / length);
+      setLoad(x === 1 ? target : +(from + (target - from) * x * x * (3 - 2 * x)).toFixed(3));
+      if (x < 1) glide.current = requestAnimationFrame(step);
+    };
+    glide.current = requestAnimationFrame(step);
+  }
+
   async function attempt(action) {
     setMessage("");
     try { await action(); } catch (e) { setMessage(e.message); }
@@ -119,6 +138,7 @@ export default function App() {
   const savePng = () => attempt(async () => download(await renderer.current.png(), `dope-${fileName(settings.load)}.png`));
 
   const saveVideo = () => attempt(async () => {
+    stopGlide();
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
@@ -152,11 +172,11 @@ export default function App() {
           <section className="load">
             <h2><label htmlFor="load">Dopamine load</label></h2>
             <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={settings.load}
-              aria-valuetext={describeLoad(settings.load)} onChange={(e) => setLoad(+e.target.value)} />
+              aria-valuetext={describeLoad(settings.load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
               {STOPS.map((stop, i) => (
                 <button key={stop.name} aria-pressed={settings.load === i}
-                  onClick={() => { setLoad(i); renderer.current?.seek(0); }}><span>{stop.number}</span> {stop.name}</button>
+                  onClick={() => glideTo(i)}><span>{stop.number}</span> {stop.name}</button>
               ))}
             </div>
             <p>{describeLoad(settings.load)}</p>
