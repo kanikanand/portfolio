@@ -6,7 +6,7 @@ void main() {                       // one full-screen triangle, no buffers
 
 export const FRAG = `#version 300 es
 precision highp float;
-uniform vec2 uRes, uMediaSize, uMediaLevels;   // levels: the middle grey, and half the range
+uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBlend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
@@ -114,10 +114,28 @@ float tone(vec2 pos, float level, float chaos, float flare) {
   return sum;
 }
 
-vec4 mediaAt(vec2 pos, float lodCells) {
+// Where the motion carries the picture. The same waves that cut through the
+// pattern push the picture around, so its form moves while its pixels are read
+// exactly as they are.
+vec2 carry(vec2 pos, vec2 form, float chaos, float flare) {
+  vec2 a = abs(form), mirror = clamp(form * 6.0, -1.0, 1.0), move = form - pos + 3.0 * water(pos).xy;
+  for (int k = 0; k < LAYERS; k++) {
+    float n = float(k), angle = n * 2.4 + 0.5;
+    vec2 dir = vec2(cos(angle), sin(angle));
+    float wave = dot(a, dir * vec2(1.0, 1.25)) * (4.0 + 1.7 * n) * uDetail;
+    wave += chaos * 2.2 * sin(form.x * 1.7 + form.y * 2.3 + n);
+    move += weights[k] * dir * mirror * 0.11 / (1.0 + 0.15 * n) * sin(wave + spin(k));
+  }
+  move.x -= flare * mirror.x * a.x;                 // highs push it outwards
+  return move;
+}
+
+vec3 mediaColor(vec2 pos, float lodCells) {
   float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
   vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
-  return textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
+  vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
+  vec3 c = uMode == 2 ? m.rgb : mix(uInk, uPaper, step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114))));
+  return mix(uBg, c, m.a);
 }
 
 void main() {
@@ -228,23 +246,9 @@ void main() {
   float radius = 0.5 * uSize * mix(0.9, 1.0, min(level, 1.0));
   float sum = 1.8 * swell + tone(form, level, chaos, flare);
 
-  // An image joins the same light and dark field as the pattern. Its deep blacks
-  // and whites lean hard one way, and its greys are left for the motion to
-  // decide. The bending columns carry it along. At uBlend 0 the image decides
-  // alone and stays put.
-  float motion = 1.0;                               // how much of the pattern shows
-  vec4 media = vec4(0.0);
-  if (uMode != 0) {
-    motion = uBlend;
-    vec2 carried = mix(pos, form, uBlend);
-    carried.x += 1.5 * uBlend * side * (target - warp(colX, uCols, WX)) / extent.x;
-    media = mediaAt(carried, 2.0 * extent.y * split.y);
-    float grey = dot(media.rgb, vec3(0.299, 0.587, 0.114));
-    float lean = clamp((grey - uMediaLevels.x) / uMediaLevels.y, -1.2, 1.2) * media.a;
-    sum = sum * motion + lean * mix(5.0, 0.9, pow(uBlend, 0.7));
-  }
   // Water has no hard edges: dots shrink where light turns to dark
-  radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound * motion);
+  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
+  if (uRound > 0.0 && uMode != 0) radius *= clamp(0.85 + 0.3 * swell, 0.4, 1.0);
   // A crash hollows out the middle
   vec2 fromCentre = pos * vec2(1.0, uRes.y / uRes.x);
   radius *= 1.0 - 0.8 * clamp(uSag, 0.0, 1.0) * exp(-1.6 * dot(fromCentre, fromCentre));
@@ -271,36 +275,42 @@ void main() {
     aa = 0.75 / small;
   }
 
-  float light = smoothstep(-0.05, 0.05, sum);
-  vec3 color = mix(uInk, uPaper, light);
-  // In its own colours, an image is tinted towards the light and dark shapes
-  if (uMode == 2) color = mix(color, media.rgb, media.a * mix(1.0, mix(0.35, 0.75, light), motion));
-  if (hash(dotId + 31.0) < chaos * 0.09 * motion) color = uAccent;
+  vec3 color;
+  if (uMode == 0) {
+    float light = smoothstep(-0.05, 0.05, sum);
+    color = mix(uInk, uPaper, light);
+    if (hash(dotId + 31.0) < chaos * 0.09) color = uAccent;
 
-  // Polished metal: edges turn away from the light, with a glint on each row
-  if (uShape == 1) {
-    vec2 g = abs(q) / radius;
-    float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
-    color = mix(color, uBg, motion * uShine * 0.6 * light * g.x * g.x);
-    color = mix(color, mix(uPaper, vec3(1.0), 0.6), motion * uShine * glint);
+    // Polished metal: edges turn away from the light, with a glint on each row
+    if (uShape == 1) {
+      vec2 g = abs(q) / radius;
+      float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
+      color = mix(color, uBg, uShine * 0.6 * light * g.x * g.x);
+      color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
+    }
+
+    // Receptors: dots with a ring and a pupil
+    if (hash(dotId + 53.0) < chaos * 0.4 && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
+      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
+      color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
+    }
+
+    // The calm core dissolves around a dark line as long as the response now
+    float now = curve(uPhase, 0).r;
+    float calm = 1.0 - chaos;
+    float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(form.x)) : 1.0;
+    float round_ = smoothstep(-0.12, 0.25, length(form * vec2(1.0, uRes.y / uRes.x)));
+    color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
+    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
+
+    // The target itself, always out of reach
+    if (length((pos - uTarget) * vec2(1.0, uRes.y / uRes.x)) < 0.13 * uChase) color = uAccent;
+  } else {
+    vec2 move = carry(pos, form, chaos, flare);
+    move.x += 1.5 * side * (target - warp(colX, uCols, WX)) / extent.x;   // along with the bending columns
+    color = mediaColor(pos + uBlend * move, 2.0 * extent.y * split.y);
   }
 
-  // Receptors: dots with a ring and a pupil
-  if (hash(dotId + 53.0) < chaos * 0.4 * motion && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
-    color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
-    color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
-  }
-
-  // The calm core dissolves around a dark line as long as the response now
-  float now = curve(uPhase, 0).r;
-  float calm = (1.0 - chaos) * (uMode == 0 ? 1.0 : 0.0);   // an image has its own middle
-  float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(form.x)) : 1.0;
-  float round_ = smoothstep(-0.12, 0.25, length(form * vec2(1.0, uRes.y / uRes.x)));
-  color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
-  if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
-
-  // The target itself, always out of reach
-  if (length((pos - uTarget) * vec2(1.0, uRes.y / uRes.x)) < 0.13 * uChase) color = uAccent;
   // Calm states leave the corners empty. Chaos fills the frame.
   float fade = 1.0 - uFade * (1.0 - min(1.0, 1.7 * chaos)) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
   outColor = vec4(mix(uBg, color, cover * fade), 1.0);

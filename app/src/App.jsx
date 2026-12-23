@@ -204,7 +204,7 @@ export default function App() {
                   ))}
                 </div>
                 <Slider id="blend" spec={BLEND} value={settings.blend} onChange={set} />
-                <p className="hint">0 keeps the image clean. Higher lets the motion break into it.</p>
+                <p className="hint">0 holds the picture still. Higher lets the motion carry it further.</p>
                 <button className="wide" onClick={() => setMedia(null)}>Remove file</button>
               </>
             ) : (
@@ -220,7 +220,7 @@ export default function App() {
               <h2>{group}</h2>
               {Object.entries(sliders).map(([key, spec]) => (
                 <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set}
-                  disabled={key === "shine" && settings.shape !== "rib"} />
+                  disabled={(!!media && ["bands", "core", "shine"].includes(key)) || (key === "shine" && settings.shape !== "rib")} />
               ))}
               {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}
             </section>

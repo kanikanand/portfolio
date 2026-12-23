@@ -22,24 +22,6 @@ function createProgram(gl) {
   return program;
 }
 
-// The middle grey of an image and half its range, so dark, pale and flat images
-// all split into light and dark areas. Ignores the most extreme 4%.
-function readLevels(source) {
-  const size = 64;
-  const ctx = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d");
-  ctx.drawImage(source, 0, 0, size, size);
-  const { data } = ctx.getImageData(0, 0, size, size);
-  const greys = [];
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] > 127) greys.push((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255);
-  }
-  if (!greys.length) return [0.5, 0.5];
-  greys.sort((a, b) => a - b);
-  const at = (share) => greys[Math.round(share * (greys.length - 1))];
-  const low = at(0.02), high = at(0.98);
-  return [(at(0.5) + (low + high) / 2) / 2, Math.max(0.08, (high - low) / 2)];
-}
-
 export function videoType() {
   if (typeof MediaRecorder === "undefined") return null;
   return ["video/mp4;codecs=avc1.640028", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
@@ -82,7 +64,7 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  let media = null, mediaSize = [1, 1], mediaLevels = [0.5, 0.5];
+  let media = null, mediaSize = [1, 1];
   let phase = 0.35, last = performance.now(), frame = 0;
   let recording = null;
   let drawn = {};                     // what the last frame showed
@@ -104,7 +86,6 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
-    gl.uniform2f(loc("uMediaLevels"), ...mediaLevels);
     gl.uniform1i(loc("uMode"), media ? mode : 0);
     gl.uniform1i(loc("uShape"), Object.keys(SHAPES).indexOf(settings.shape));
     gl.uniform1f(loc("uPhase"), phase);
@@ -149,7 +130,6 @@ export function createRenderer(canvas, getState, onPhase) {
       if (!source) return;
       drawn = {};
       mediaSize = [source.naturalWidth || source.videoWidth, source.naturalHeight || source.videoHeight];
-      mediaLevels = readLevels(source);
       upload(source);
     },
 
