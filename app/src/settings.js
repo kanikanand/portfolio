@@ -1,4 +1,4 @@
-import { STOPS, loopAt } from "./states.js";
+import { STOPS } from "./states.js";
 
 export const CANVAS = { width: 1080, height: 1350 };
 
@@ -7,8 +7,8 @@ export const SLIDERS = {
   Response: {
     distortion: ["Distortion", 0, 1, 0.01],
     complexity: ["Complexity", 0, 1, 0.01],
-    trail: ["Ripple delay", 0, 0.4, 0.01],
-    loop: ["Loop length", 4, 30, 0.5],
+    spread: ["Graph spread", 0.4, 2, 0.05],
+    loop: ["Loop length", 10, 120, 1],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
@@ -44,8 +44,8 @@ export const PALETTES = {
 
 export const DEFAULTS = {
   load: 0, shape: "circle",
-  distortion: 0.9, complexity: 1, trail: 0.06, loop: loopAt(0),
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1, shift: 0.5, bend: 0.5,
+  distortion: 0.9, complexity: 0.8, spread: 1, loop: 60,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, shift: 0.5, bend: 0.5,
   ...PALETTES.Magenta,
 };
 
@@ -57,7 +57,7 @@ export function fromHash(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const wanted = parseFloat(params.get("load"));
   const load = Number.isFinite(wanted) ? Math.min(STOPS.length - 1, Math.max(0, wanted)) : DEFAULTS.load;
-  const s = { ...DEFAULTS, load, loop: loopAt(load) };
+  const s = { ...DEFAULTS, load };
   for (const [key, [, min, max]] of Object.entries(ALL_SLIDERS)) {
     const n = parseFloat(params.get(key));
     if (Number.isFinite(n)) s[key] = Math.min(max, Math.max(min, n));

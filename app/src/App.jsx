@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
-import { STOPS, colorsAt, loopAt } from "./states.js";
+import { STOPS, colorsAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -43,11 +43,11 @@ function loadMedia(file) {
   });
 }
 
-function Slider({ id, spec: [label, min, max, step], value, disabled, onChange }) {
+function Slider({ id, spec: [label, min, max, step], value, onChange }) {
   return (
     <label className="slider">
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled}
+      <input type="range" min={min} max={max} step={step} value={value}
         onChange={(e) => onChange(id, +e.target.value)} />
       <output>{value}{id === "loop" && "s"}</output>
     </label>
@@ -106,7 +106,7 @@ export default function App() {
 
   // The graph colours follow the load if they are in use
   const setLoad = (load) => setSettings((s) => ({
-    ...s, ...(sameColors(s, colorsAt(s.load)) && colorsAt(load)), loop: loopAt(load), load,
+    ...s, ...(sameColors(s, colorsAt(s.load)) && colorsAt(load)), load,
   }));
 
   async function attempt(action) {
@@ -162,7 +162,7 @@ export default function App() {
             <p>{describeLoad(settings.load)}</p>
           </section>
 
-          <Timeline load={settings.load} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+          <Timeline load={settings.load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
             <h2>Shape</h2>
@@ -220,8 +220,7 @@ export default function App() {
             <section key={group}>
               <h2>{group}</h2>
               {Object.entries(sliders).map(([key, spec]) => (
-                <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set}
-                  disabled={(!!media && ["bands", "core", "shine"].includes(key)) || (key === "shine" && settings.shape !== "rib")} />
+                <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
               ))}
               {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}
             </section>
@@ -232,7 +231,7 @@ export default function App() {
           <button onClick={savePng} disabled={recording}>Save PNG</button>
           {videoType() && (
             <button onClick={saveVideo} disabled={recording}>
-              {recording ? `Recording ${Math.round(progress * 100)}%` : "Save video loop"}
+              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${settings.loop}s)`}
             </button>
           )}
           <button onClick={copyLink} disabled={recording}>Copy link</button>

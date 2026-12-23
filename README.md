@@ -4,12 +4,16 @@ A React and WebGL tool that turns four dopamine states into motion.
 The canvas is 1080 × 1350 px. One slider raises the dopamine load through four
 states that lead into each other, blending their graphs and motion in between.
 
-1. **Regulated:** at rest. Each stimulus is a stone in water, spreading and settling
-2. **Anticipating:** the ring is still there, with subtle bands pulling at its sides
-3. **Stacking:** thick and thin bands pile outwards from the core, above and below in turn
-4. **Fried:** maxed out. Every layer runs everywhere, and cells split into receptors
+The graph is laid out from the centre to the edges and flows outwards at one
+steady speed. Nothing pulses: highs and lows show in which parts of the grid are
+affected.
 
-The ends are steady and the middle two are unstable.
+Each state is made out of the one before it:
+
+1. **Regulated:** broad rings that thin out, slow down and fade
+2. **Anticipating:** the same rings, disturbed by small bands that dissolve again
+3. **Stacking:** the bands no longer dissolve, and pile up all over
+4. **Fried:** vertical bands cut through the same pile
 
 Spacing and amplitude are artistic choices, not experimental values.
 

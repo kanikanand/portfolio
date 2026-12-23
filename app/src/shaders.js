@@ -7,11 +7,10 @@ void main() {                       // one full-screen triangle, no buffers
 export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
-uniform float uPhase, uSpeed, uDetail, uDistortion, uComplexity, uTrail, uLetGo;
+uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
-uniform vec2 uRipples[4];           // age and strength
-uniform float uRound, uStack, uLean, uAllover;   // see motionAt() in states.js
+uniform float uRound, uRings, uStack, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -42,37 +41,32 @@ vec2 rowAt(float y) {
   return mix(centred, stacked, uStack);
 }
 
-// Water around the centre: height (z) and how far it pushes a point (xy).
-// Each ripple is a few soft waves behind an expanding front.
-vec3 water(vec2 p) {
-  float aspect = uRes.y / uRes.x;
-  vec2 q = p * vec2(1.0, aspect);
-  float r = length(q), height = 0.0, push = 0.0;
-  for (int i = 0; i < 4; i++) {
-    float age = uRipples[i].x;
-    float behind = age / (0.07 + uTrail) - r;       // distance to the front
-    float spread = 0.32 + 1.2 * age;
-    float body = uRipples[i].y * exp(-pow((behind - 0.3) / spread, 2.0)) / (1.0 + 0.35 * r);
-    height += body * sin(behind * 14.0);
-    push += body * cos(behind * 14.0);
-  }
-  vec2 dir = q / max(r, 1e-4) * smoothstep(0.0, 0.25, r);
-  return vec3(dir * push * 0.034 * uDistortion / vec2(1.0, aspect), height * uComplexity);
+// The graph at a time in the loop. It repeats, so any time will do.
+vec4 curve(float t, int line) { return texture(uCurve, vec2(t, (float(line) + 0.5) / 5.0)); }
+
+// The time shown at a distance from the centre. The graph flows outwards, broad at
+// the core, and slows down and tightens towards the edge.
+float outward(float away) { return away * (0.45 + 0.65 * away) * uFlow * uSpread; }
+float timeAt(float away) { return uPhase - outward(away); }
+
+// How far bands reach at a distance from the centre. The flag picks which half of
+// the hits this side gets.
+float bandsAt(float away, bool first) {
+  vec4 one = curve(timeAt(away), 4);
+  float reach = first ? one.r : one.g;
+  // A second, slower run follows in the same direction. Where the two overlap they cancel, so the
+  // pile keeps splitting into thick and thin instead of filling up.
+  vec4 two = curve(uPhase - 1.7 * outward(away) + 0.37, 4);
+  float other = 0.9 * uPile * (first ? two.g : two.r);
+  reach = reach + other - 2.0 * reach * other;
+  float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
+  return reach * mix(1.0, dissolved, uDissolve);
 }
 
-// Leaning in before a reward. Unlike water this carries the pattern along with the cells.
-vec2 drift(vec2 p) {
-  vec2 aspect = vec2(1.0, uRes.y / uRes.x), q = p * aspect;
-  float r2 = dot(q, q);
-  vec2 move = p * 0.42 * uLean * exp(-0.35 * r2);
-  return move * uDistortion;
-}
-
-vec2 moveAt(vec2 p) { return water(p).xy + drift(p); }
-
-vec4 curve(float t, int line) {
-  float y = (float(line) + 0.5) / 5.0;
-  return mix(texture(uCurve, vec2(t, y)), texture(uCurve, vec2(0.0, y)), uLetGo);
+// The same hits as broad stripes, for Fried
+float stripe(float away, bool first) {
+  vec4 one = curve(uPhase - 0.62 * outward(away), 4);
+  return smoothstep(0.5, 0.56, first ? one.r : one.g);
 }
 
 // Whole turns per loop, so every layer meets itself at the loop point
@@ -106,40 +100,49 @@ vec2 columnCentre(float target, float x, float extent) {
 }
 
 // The layers of motion that are switched on, as finer and finer waves
-float layersAt(vec2 pos, float chaos) {
+float layersAt(vec2 pos) {
   vec2 a = abs(pos);
   float sum = 0.0;
   for (int k = 0; k < LAYERS; k++) {
     float n = float(k), angle = n * 2.4 + 0.5;
     float wave = dot(a, vec2(cos(angle), 1.25 * sin(angle))) * (4.0 + 1.7 * n) * uDetail;
-    // Mirrored left to right and top to bottom until chaos pulls it apart
-    wave += chaos * 2.2 * sin(pos.x * 1.7 + pos.y * 2.3 + n);
+    // Mirrored left to right and top to bottom until uChaos pulls it apart
+    wave += uChaos * 2.2 * sin(pos.x * 1.7 + pos.y * 2.3 + n);
     sum += weights[k] * 0.5 * sin(wave + spin(k));
   }
   return sum;
 }
 
+// Rings: every high of the graph is a light ring with a dark one behind it. The
+// further out it gets the higher the graph has to be to show, so a ring starts
+// broad, thins out and is gone, and a bigger high carries further. Only colour
+// travels. The grid stays flat and still.
+float rings(vec2 pos) {
+  if (uRings == 0.0) return 0.0;
+  float r = length(pos * vec2(1.0, uRes.y / uRes.x)), t = timeAt(r);
+  float needed = mix(0.03, 1.25, smoothstep(0.1, 1.45, r));
+  float light = smoothstep(needed, needed + 0.06, curve(t, 0).r);
+  float dark = smoothstep(needed, needed + 0.06, curve(t + 0.13, 0).r) * (1.0 - light) * (1.0 - smoothstep(0.7, 0.8, r));
+  return uRings * (light - dark);
+}
+
 // Below 0 is dark, above 0 is light. With no layers on this is clean ovals
 // around a tall core. Every layer adds a finer wave that cuts across them.
-float tone(vec2 pos, float level, float chaos, float flare) {
+float tone(vec2 pos, float level, float flare) {
   vec2 a = abs(pos);
   float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
-  // Still water rests in circles, so ripples pass through without a clash
   float circle = max(0.0, length(pos * vec2(1.0, uRes.y / uRes.x)) * 0.85 + (0.5 - uCore) * 0.4);
   ring = mix(ring, circle, uRound);
   float sum = 1.15 * sin((ring + 0.15 - 0.12 * level - flare) * uBands * PI);
-  return sum + layersAt(pos, chaos);
+  return sum + 2.3 * rings(pos) + layersAt(pos);
 }
 
 // How strongly the current state stirs one form of an image, -1..1. This is the
-// states' motion without the pattern's own bands.
-float stir(vec2 pos, vec2 form, float level, float chaos, float flare, float swell) {
-  vec2 aspect = vec2(1.0, uRes.y / uRes.x);
-  float r = length(pos * aspect);
-  float f = 0.75 * layersAt(form, chaos) + 1.7 * swell;
-  f += uLean * 1.3 * cos(r * 5.0) * exp(-0.5 * r * r);
-  f += 5.0 * flare;
-  f += 0.5 * level * (1.0 - uRound);
+// states' motion without the pattern's own bands. The core stays calm.
+float stir(vec2 pos, float level, float flare) {
+  float f = 0.75 * layersAt(pos) + 1.1 * rings(pos) + 5.0 * flare + 0.6 * level * (1.0 - uRound);
+  if (uCross > 0.0) f += 1.6 * uCross * (stripe(abs(pos.x) * 1.15, pos.x > 0.0) - 0.4);
+  f *= smoothstep(uCore * 0.3 - 0.01, uCore * 0.9, length(pos * vec2(1.0, uRes.y / uRes.x)));
   return f / (1.0 + abs(f));
 }
 
@@ -165,9 +168,6 @@ void main() {
   vec2 px = 2.0 / uRes;
   vec2 extent = vec2(warp(1.0, uCols, WX), warp(1.0, uRows, WY));   // cells from centre to edge
 
-  // Movement shifts the whole grid. Everything below works on the still grid.
-  p += moveAt(p);
-
   // Rows: straight, squeezed towards the middle
   float v = rowAt(p.y).x;
   float row = floor(v);
@@ -177,52 +177,31 @@ void main() {
     rowY -= (at.x - row - 0.5) / at.y;
   }
 
-  // Read the graph. Outer rows lag behind, so a hit spreads from the middle.
-  float t = max(0.0, uPhase - abs(rowY) * uTrail);
-  vec4 state = curve(t, 0);
-
-  // Bands: the graph runs outwards from the middle, with hits above and below it
-  // in turn, so a row's distance from the centre is its place in time. Rows wait
-  // for the playhead, then keep their band and gather layers as later hits land.
-  float reached = 1.0, height = abs(rowY), flare = 0.0;
-  state.r *= mix(1.0, 0.2, uRound);
-  if (uStack > 0.0) {
-    reached = smoothstep(-0.02, 0.016, uPhase - height);
-    vec4 graph = curve(height, 0);
-    float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
-    vec4 band = curve(height, 4);
-    // A band swells past its size as it lands and settles back. After that a slow
-    // swell keeps rolling outwards through all of them.
-    float since = max(0.0, uPhase - height);
-    float roll = 1.0 + 0.45 * exp(-22.0 * since) + 0.16 * sin((height * 2.5 - uPhase * 4.0) * TAU);
-    float high = reached * roll * (rowY > 0.0 ? band.r : band.g);
-    vec4 stacked = mix(graph, state, 0.85) * reached;
-    stacked.r = high * (0.75 + 0.4 * kick);
-    flare = 0.34 * uDistortion * stacked.r * uStack;
-    state = mix(state, stacked, uStack);
-  }
-  float level = state.r, fine = state.g * uComplexity, chaos = state.b * uComplexity;
+  // Read the graph at this row's distance from the centre. Bands are hits that
+  // land above and below the centre in turn.
+  float t = timeAt(abs(rowY));
+  float reach = bandsAt(abs(rowY), rowY > 0.0);
+  float level = mix(curve(t, 0).r * mix(1.0, 0.15, uRound), reach, uStack);
+  float flare = mix(0.34, 0.62, uPile * (1.0 - 0.4 * uCross)) * uDistortion * mix(0.6 * level * (1.0 - uRound), reach, uStack) * mix(1.0, uStack, uRound);
   for (int k = 0; k < LAYERS; k += 4) {
     vec4 w = curve(t, 1 + k / 4);
-    if (uStack > 0.0) w = mix(w, mix(curve(height, 1 + k / 4), w, 0.85) * reached * 0.7, uStack);
-    w *= uComplexity;
     weights[k] = w.x; weights[k + 1] = w.y; weights[k + 2] = w.z; weights[k + 3] = w.w;
   }
 
-  // Columns: one calm bend is always there and swells with the response.
+  // Columns: one calm bend is always there. A passing high only nudges it, so the
+  // grid stays settled and the high shows as colour.
   // Active layers add quicker bends on top. The amounts stay under 1 in total,
   // which stops columns from folding over.
   float side = p.x < 0.0 ? -1.0 : 1.0;
-  float twitch = chaos * 0.45 * sin(row * 2.4 + side + uPhase * TAU * 24.0);
   bendFreq[0] = 4.6;
-  bendAmp[0] = 0.3 + 0.55 * level;
-  bendPhase[0] = 3.0 - 1.6 * level + 0.25 * sin(rowY * 2.5 + uPhase * TAU) + twitch;
+  bendAmp[0] = 0.3 + 0.15 * level;
+  bendPhase[0] = 3.0 - 0.4 * level + 0.25 * sin(rowY * 2.5 + uPhase * TAU);
   float total = bendAmp[0];
   for (int i = 1; i <= BENDS; i++) {
     float n = float(i), w = weights[i - 1];
     bendFreq[i] = 3.0 + 2.1 * n;
-    bendAmp[i] = w * (0.16 + 0.2 * level);
-    bendPhase[i] = n * 1.9 + abs(rowY) * (2.0 + 1.5 * n) * uDetail + spin(i) + chaos * side * n + twitch;
+    bendAmp[i] = w * 0.17;
+    bendPhase[i] = n * 1.9 + abs(rowY) * (2.0 + 1.5 * n) * uDetail + spin(i) + uChaos * side * n;
     total += bendAmp[i];
   }
   float scale = uDistortion * min(1.0, 0.88 / total);
@@ -241,30 +220,31 @@ void main() {
   vec2 cells = vec2(found.y, rowAt(rowY).y);   // density at the centre
   vec2 cellPx = uRes * 0.5 / cells;
 
-  // Some cells split into smaller dots, where there is room for them
+  // Some cells split into smaller ones, where there is room for them. That goes by
+  // the size of the cell at rest, so nothing pops while the columns move.
+  float restX = colX;
+  for (int i = 0; i < 5; i++) restX = clamp(restX - (warp(restX, uCols, WX) - target) / density(restX, uCols, WX), 0.0, 1.8);
+  vec2 restPx = uRes * 0.5 / vec2(density(restX, uCols, WX), cells.y);
   vec2 id = vec2(col, row);
   float pick = hash(id + 7.0);
   vec2 split = vec2(1.0);
-  if (pick < fine) {
-    split = vec2(cellPx.x > 2.0 * cellPx.y ? 4.0 : 2.0, 2.0);
-    if (pick < fine * 0.35 && min(cellPx.x, cellPx.y) > 21.0) split = vec2(3.0);
-    if (min(cellPx.x / split.x, cellPx.y / split.y) < 5.0) split = vec2(cellPx.x > 2.0 * cellPx.y ? 2.0 : 1.0, 1.0);
+  if (pick < uFine) {
+    split = vec2(restPx.x > 2.0 * restPx.y ? 4.0 : 2.0, 2.0);
+    if (pick < uFine * 0.35 && min(restPx.x, restPx.y) > 21.0) split = vec2(3.0);
+    if (min(restPx.x / split.x, restPx.y / split.y) < 5.0) split = vec2(restPx.x > 2.0 * restPx.y ? 2.0 : 1.0, 1.0);
   }
+  if (uShape == 1 && split.x < 2.0) split.x = 2.0;   // ribs are slim, so two to a cell
   vec2 inCell = vec2(fract(u), fract(v)) * split;
   vec2 sub = min(floor(inCell), split - 1.0);
   vec2 q = inCell - sub - 0.5;
   vec2 pos = vec2(side * colX, rowY) + ((sub + 0.5) / split - 0.5) / cells;
-  vec2 still = pos;                                 // back to where the movement carried it
-  for (int i = 0; i < 9; i++) pos = still - moveAt(pos);
-  vec2 form = pos + drift(pos);                     // the point of the pattern this cell shows
-  float swell = water(pos).z;
   vec2 dotId = id * 5.0 + sub;
 
   // The forms of an image travel across the picture, so its colours pass through
   // them. The state also acts on each form itself.
   float stirred = 0.0;
   if (uMode != 0) {
-    stirred = stir(pos, form, level, chaos, flare, swell);
+    stirred = stir(pos, level, flare);
     float s = stirred * uBend;
     q.x += 0.75 * s * q.y;                                              // lean
     q /= vec2(1.0 - 0.6 * max(0.0, -s), 1.0 - 0.5 * max(0.0, s));      // go thin, or go short
@@ -273,11 +253,16 @@ void main() {
   // The ellipse, antialiased with the known density
   float r = max(length(q), 1e-4);
   float aa = length(q / r * split * vec2(here.y * px.x, rowAt(p.y).y * px.y)) * 0.75;
-  float radius = 0.5 * uSize * mix(0.9, 1.0, min(level, 1.0));
-  float sum = 1.8 * swell + tone(form, level, chaos, flare);
+  float radius = 0.5 * uSize;
+  float sum = tone(pos, level, flare);
 
-  // Water has no hard edges: dots shrink where light turns to dark
-  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
+  // Fried: broad vertical and horizontal stripes of the same hits run through the
+  // pile, and light and dark swap wherever they pass
+  if (uCross > 0.0) {
+    float torn = 0.035 * layersAt(pos);
+    float across = stripe(abs(pos.y) + torn, pos.y > 0.0), down = stripe(abs(pos.x) * 1.15 + torn, pos.x > 0.0);
+    sum *= (1.0 - 2.0 * uCross * down) * (1.0 - 2.0 * uCross * across);
+  }
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
   // The other shapes are measured in pixels, so corners stay true in any cell
@@ -288,7 +273,7 @@ void main() {
     float d;
     if (uShape == 1) {
       // Upright bars with a gap at each end, so each one is seen to move
-      d = max(at.x - half_.x * 0.9, at.y - half_.y * 0.94);
+      d = max(at.x - half_.x * 0.62, at.y - half_.y * 0.94);
     } else if (uShape == 3) {
       d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
     } else {
@@ -302,46 +287,46 @@ void main() {
   }
 
   vec3 color;
+  float light;
   if (uMode == 0) {
-    float light = smoothstep(-0.05, 0.05, sum);
-    color = mix(uInk, uPaper, light);
-    if (hash(dotId + 31.0) < chaos * 0.09) color = uAccent;
-
-    // Polished metal: edges turn away from the light, with a glint on each row
-    if (uShape == 1) {
-      vec2 g = abs(q) / radius;
-      float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
-      color = mix(color, uBg, uShine * 0.6 * light * g.x * g.x);
-      color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
-    }
+    // Dark and light change over through the background colour, never in one jump
+    light = step(0.0, sum);
+    color = mix(uBg, light > 0.5 ? uPaper : uInk, smoothstep(0.0, 0.22, abs(sum)));
+    if (hash(dotId + 31.0) < uChaos * 0.09) color = uAccent;
 
     // Receptors: dots with a ring and a pupil
-    if (hash(dotId + 53.0) < chaos * 0.4 && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
+    if (hash(dotId + 53.0) < uChaos * 0.4 && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
       color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
       color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
     }
 
-    // The calm core dissolves around a dark line as long as the response now
-    float now = curve(uPhase, 0).r;
-    float calm = 1.0 - chaos;
-    float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(form.x)) : 1.0;
-    float round_ = smoothstep(-0.12, 0.25, length(form * vec2(1.0, uRes.y / uRes.x)));
+    // The calm core dissolves around a dark line
+    float calm = 1.0 - uChaos;
+    float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(pos.x)) : 1.0;
+    float round_ = smoothstep(-0.12, 0.25, length(pos * vec2(1.0, uRes.y / uRes.x)));
     color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
-    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
+    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * 0.6) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
   } else {
-    // Thin lines where the wave crosses a set height, like contours on a map
-    float width = 0.09 * uShift, crossing = min(abs(stirred - 0.42), abs(stirred + 0.5));
-    float light;
-    color = mediaColor(pos, 2.0 * extent.y * split.y, 1.0 - step(width, crossing), light);
+    // Thin lines where the wave crosses set heights, like contours on a map
+    float step_ = uBands * 0.5, crossing = abs(fract(stirred * step_) - 0.5) / step_;
+    color = mediaColor(pos, 2.0 * extent.y * split.y, 1.0 - step(0.09 * uShift, crossing), light);
 
     // Receptors: a ring and a pupil in the opposite colour
-    if (uMode == 1 && hash(dotId + 53.0) < chaos * 0.3 * uShift && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
+    if (uMode == 1 && hash(dotId + 53.0) < uChaos * 0.3 * uShift && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
       color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
       color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
     }
   }
 
-  // Calm states leave the corners empty. Chaos fills the frame.
-  float fade = 1.0 - uFade * (1.0 - max(uAllover, min(1.0, 1.7 * chaos))) * smoothstep(0.85, 1.22, length(pow(abs(vec2(colX, rowY)), vec2(1.5))));
+  // Shine: edges turn away from the light, with a glint on each form
+  vec2 g = abs(q) / radius;
+  float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
+  color = mix(color, uBg, uShine * 0.6 * light * min(1.0, g.x * g.x));
+  color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
+
+  // Edge fade closes in from the corners. Fried holds out longer than the rest.
+  float amount = max(0.0, uFade - 0.35 * uAllover) / (1.0 - 0.35 * uAllover);
+  float away = length(pow(abs(vec2(colX, rowY)), vec2(1.5)));
+  float fade = 1.0 - smoothstep(0.0, 0.15, amount) * smoothstep(mix(1.15, 0.2, amount), mix(1.55, 0.95, amount), away);
   outColor = vec4(mix(uBg, color, cover * fade), 1.0);
 }`;

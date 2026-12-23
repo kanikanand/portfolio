@@ -1,9 +1,9 @@
 import { FRAG, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, letGo, motionAt } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
 
-const FLOATS = ["Distortion", "Complexity", "Trail", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
-const MOTIONS = ["Round", "Stack", "Speed", "Detail", "Lean", "Allover"];
+const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
+const MOTIONS = ["Round", "Rings", "Stack", "Dissolve", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -49,18 +49,19 @@ export function createRenderer(canvas, getState, onPhase) {
   const curve = gl.createTexture();
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, curve);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc("uCurve"), 1);
 
-  let curveLoad = null;
-  function useCurve(load) {
-    if (load === curveLoad) return;
-    curveLoad = load;
+  let curveKey = null;
+  function useCurve({ load, complexity }) {
+    const key = `${load} ${complexity}`;
+    if (key === curveKey) return;
+    curveKey = key;
     gl.activeTexture(gl.TEXTURE1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, CURVE_SAMPLES, CURVE_ROWS, 0, gl.RGBA, gl.FLOAT, curveData(load));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, CURVE_SAMPLES, CURVE_ROWS, 0, gl.RGBA, gl.FLOAT, curveData(load, complexity));
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -77,17 +78,15 @@ export function createRenderer(canvas, getState, onPhase) {
   function render() {
     const { settings, mode } = getState();
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
-    useCurve(settings.load);
-    const motion = motionAt(settings.load, phase);
+    useCurve(settings);
+    const motion = motionAt(settings.load);
     for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
-    gl.uniform2fv(loc("uRipples"), motion.ripples.flat());
     gl.viewport(0, 0, width, height);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
     gl.uniform1i(loc("uMode"), media ? mode : 0);
     gl.uniform1i(loc("uShape"), Object.keys(SHAPES).indexOf(settings.shape));
     gl.uniform1f(loc("uPhase"), phase);
-    gl.uniform1f(loc("uLetGo"), letGo(phase));
     for (const name of FLOATS) gl.uniform1f(loc("u" + name), settings[name.toLowerCase()]);
     for (const name of COLORS) gl.uniform3fv(loc("u" + name), rgb(settings[name.toLowerCase()]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
