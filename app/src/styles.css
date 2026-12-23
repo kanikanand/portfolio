@@ -33,8 +33,8 @@ fieldset:disabled :disabled { opacity: 1; }
 
 .load input { width: 100%; margin: 0; display: block; }
 .stops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.stops button { text-align: left; }
-.stops span { opacity: 0.6; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.stops button { display: flex; gap: 6px; padding-inline: 9px; white-space: nowrap; }
+.stops span { opacity: 0.6; font-variant-numeric: tabular-nums; }
 .load p { color: var(--muted); margin-top: 10px; min-height: 2.8em; }
 .timeline { position: relative; }
 .timeline svg { display: block; width: 100%; height: auto; }
