@@ -148,25 +148,15 @@ vec3 turnHue(vec3 c, float angle) {
   return c * cos(angle) + cross(axis, c) * sin(angle) + axis * dot(axis, c) * (1.0 - cos(angle));
 }
 
-// An image form's colour. Dark forms stay darker than light ones, so the
-// picture still reads while its colours shift.
-vec3 mediaColor(vec2 pos, float lodCells, float shift) {
+// An image form's colour: only ever the pure colours, never a tint. The line marks
+// the forms that a passing wave picks out.
+vec3 mediaColor(vec2 pos, float lodCells, float line, out float light) {
   float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
   vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
   vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
-  // Crisp steps, so forms change colour one by one instead of fading in patches
-  float amount = abs(shift);
-  float first = smoothstep(0.24, 0.27, amount), second = smoothstep(0.46, 0.49, amount);
-  vec3 c;
-  if (uMode == 2) {
-    c = clamp(turnHue(m.rgb, shift * 2.4) * (1.0 + 0.35 * shift), 0.0, 1.0);
-  } else if (dot(m.rgb, vec3(0.299, 0.587, 0.114)) < 0.5) {
-    c = mix(uInk, mix(uInk, uBg, 0.4), first);
-    c = mix(c, mix(uInk, uBg, 0.75), second);
-  } else {
-    c = mix(uPaper, mix(uPaper, uBg, 0.45), first);
-    c = mix(c, shift > 0.0 ? uAccent : mix(uPaper, uBg, 0.75), second);
-  }
+  light = step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
+  vec3 c = uMode == 2 ? mix(m.rgb, clamp(turnHue(m.rgb, 2.1) * 1.25, 0.0, 1.0), line)
+                      : mix(mix(uInk, uPaper, light), uAccent, line);
   return mix(uBg, c, m.a);
 }
 
@@ -270,21 +260,14 @@ void main() {
   float swell = water(pos).z;
   vec2 dotId = id * 5.0 + sub;
 
-  // Every form of an image keeps its own piece of the picture: the piece it
-  // covers when nothing moves. The state then acts on the form itself.
-  vec2 home = pos;
+  // The forms of an image travel across the picture, so its colours pass through
+  // them. The state also acts on each form itself.
   float stirred = 0.0;
   if (uMode != 0) {
-    for (int i = 1; i <= BENDS; i++) bendAmp[i] = 0.0;
-    bendAmp[0] = 0.3 * uDistortion / bendFreq[0];
-    bendPhase[0] = 3.0;
-    bendRest[0] = sin(3.0);
-    vec2 rest = columnCentre(target, colX, extent.x);
-    home = vec2(side * rest.x, rowY) + ((sub + 0.5) / split - 0.5) / vec2(rest.y, cells.y);
     stirred = stir(pos, form, level, chaos, flare, swell);
     float s = stirred * uBend;
     q.x += 0.75 * s * q.y;                                              // lean
-    q /= vec2(1.0 - 0.8 * max(0.0, -s), 1.0 - 0.65 * max(0.0, s));      // go thin, or go short
+    q /= vec2(1.0 - 0.6 * max(0.0, -s), 1.0 - 0.5 * max(0.0, s));      // go thin, or go short
   }
 
   // The ellipse, antialiased with the known density
@@ -346,7 +329,16 @@ void main() {
     color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
     if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * (0.25 + 0.75 * now)) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
   } else {
-    color = mediaColor(home, 2.0 * extent.y * split.y, stirred * uShift * (0.55 + 0.9 * hash(dotId + 71.0)));
+    // Thin lines where the wave crosses a set height, like contours on a map
+    float width = 0.09 * uShift, crossing = min(abs(stirred - 0.42), abs(stirred + 0.5));
+    float light;
+    color = mediaColor(pos, 2.0 * extent.y * split.y, 1.0 - step(width, crossing), light);
+
+    // Receptors: a ring and a pupil in the opposite colour
+    if (uMode == 1 && hash(dotId + 53.0) < chaos * 0.3 * uShift && min(cellPx.x / split.x, cellPx.y / split.y) > 11.0) {
+      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
+      color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
+    }
   }
 
   // Calm states leave the corners empty. Chaos fills the frame.

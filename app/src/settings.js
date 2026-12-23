@@ -27,7 +27,7 @@ export const SHAPES = { circle: "Circle", rib: "Rib", block: "Block", diamond: "
 
 // Shown with the image
 export const IMAGE_SLIDERS = {
-  shift: ["Colour shift", 0, 1, 0.01],
+  shift: ["Colour lines", 0, 1, 0.01],
   bend: ["Shape shift", 0, 1, 0.01],
 };
 
@@ -45,7 +45,7 @@ export const PALETTES = {
 export const DEFAULTS = {
   load: 0, shape: "circle",
   distortion: 0.9, complexity: 1, trail: 0.06, loop: loopAt(0),
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1, shift: 0.8, bend: 0.8,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1, shift: 0.5, bend: 0.5,
   ...PALETTES.Magenta,
 };
 
