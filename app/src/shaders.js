@@ -54,9 +54,9 @@ float timeAt(float away) { return uPhase - outward(away); }
 float bandsAt(float away, bool first) {
   vec4 one = curve(timeAt(away), 4);
   float reach = first ? one.r : one.g;
-  // A second, slower run follows in the same direction. Where the two overlap they cancel, so the
+  // A second run moves at its own pace. Where the two overlap they cancel, so the
   // pile keeps splitting into thick and thin instead of filling up.
-  vec4 two = curve(uPhase - 1.7 * outward(away) + 0.37, 4);
+  vec4 two = curve(2.0 * uPhase - 1.5 * outward(away) + 0.37, 4);
   float other = 0.9 * uPile * (first ? two.g : two.r);
   reach = reach + other - 2.0 * reach * other;
   float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
@@ -289,9 +289,8 @@ void main() {
   vec3 color;
   float light;
   if (uMode == 0) {
-    // Dark and light change over through the background colour, never in one jump
-    light = step(0.0, sum);
-    color = mix(uBg, light > 0.5 ? uPaper : uInk, smoothstep(0.0, 0.22, abs(sum)));
+    light = smoothstep(-0.05, 0.05, sum);
+    color = mix(uInk, uPaper, light);
     if (hash(dotId + 31.0) < uChaos * 0.09) color = uAccent;
 
     // Receptors: dots with a ring and a pupil
