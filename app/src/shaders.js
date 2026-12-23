@@ -36,8 +36,8 @@ float density(float x, float n, float w) { return n * (1.0 + uPinch / (1.0 + x *
 vec2 rowAt(float y) {
   vec2 centred = vec2(warp(y, uRows, WY), density(y, uRows, WY));
   if (uStack == 0.0) return centred;
-  float s = abs(y), c = uPinch * 0.33;
-  float n = 1.6 * warp(1.0, uRows, WY) / (1.0 + c);
+  float s = abs(y), c = uPinch * 0.12;
+  float n = 2.0 * warp(1.0, uRows, WY) / (1.0 + c);
   vec2 stacked = vec2(sign(y) * n * (s + c * pow(s, 2.2)), n * (1.0 + 2.2 * c * pow(s, 1.2)));
   return mix(centred, stacked, uStack);
 }
@@ -202,7 +202,7 @@ void main() {
     float kick = curve(max(0.0, uPhase - max(0.0, uPhase - height) * uTrail * 2.0), 0).r;
     vec4 band = curve(height, 4);
     float high = reached * (rowY > 0.0 ? band.r : band.g);
-    vec4 stacked = mix(graph, state, 0.4) * reached;
+    vec4 stacked = mix(graph, state, 0.85) * reached;
     stacked.r = high * (0.75 + 0.4 * kick);
     flare = 0.34 * uDistortion * stacked.r * uStack;
     state = mix(state, stacked, uStack);
@@ -210,7 +210,7 @@ void main() {
   float level = state.r, fine = state.g * uComplexity, chaos = state.b * uComplexity;
   for (int k = 0; k < LAYERS; k += 4) {
     vec4 w = curve(t, 1 + k / 4);
-    if (uStack > 0.0) w = mix(w, mix(curve(height, 1 + k / 4), w, 0.4) * reached * 0.7, uStack);
+    if (uStack > 0.0) w = mix(w, mix(curve(height, 1 + k / 4), w, 0.85) * reached * 0.7, uStack);
     w *= uComplexity;
     weights[k] = w.x; weights[k + 1] = w.y; weights[k + 2] = w.z; weights[k + 3] = w.w;
   }

@@ -36,17 +36,28 @@ const STILL = {
   jolt: 0,      // the whole grid lurches with each hit
 };
 
-// Bands along the graph, one for each hit. Hits land above and below the centre
-// in turn (side 0 and 1), and a bigger hit leaves a thicker, deeper band.
-function bands(events, side, t) {
-  const mine = events.filter((_, i) => i % 2 === side);
+// Bands along the graph as [place, reach, half-thickness]. Hits land above and
+// below the centre in turn (side 0 and 1), and a bigger hit leaves a thicker,
+// deeper band. An intricate state also gets a thin answer to every hit on the
+// other side, and slivers between hits.
+function bandsFrom(events, side, intricate) {
   const biggest = Math.max(...events.map(([, amp]) => amp));
-  return mine.reduce((sum, [peak, amp], i) => {
-    const room = Math.min(peak - (mine[i - 1]?.[0] ?? -peak), (mine[i + 1]?.[0] ?? 2 - peak) - peak) / 2;
-    const size = amp / biggest, half = Math.min(0.075, room * (0.3 + 0.6 * size));
-    return sum + (0.65 + 0.35 * size) * (1 - smooth(half * 0.65, half, Math.abs(t - peak)));
-  }, 0);
+  const marks = events.flatMap(([peak, amp], i) => {
+    const size = amp / biggest, near = i % 2 === side, next = events[i + 1]?.[0];
+    if (!intricate) return near ? [[peak, size]] : [];
+    const sliver = next - peak > 0.045 && (i % 3 !== 1 || near) ? [[(peak + next) / 2, near ? 0.3 : 0.12]] : [];
+    return [[peak, near ? 0.45 + 0.55 * size : 0.4 * size], ...sliver];
+  });
+  return marks.map(([place, size], i) => {
+    const before = marks[i - 1]?.[0] ?? -place, after = marks[i + 1]?.[0] ?? 2 - place;
+    const room = Math.min(place - before, after - place) / 2;
+    return [place, 0.55 + 0.45 * size, Math.min(0.075, room * (0.4 + 0.75 * size))];
+  });
 }
+
+// Bands taper, so their ends step in and out from row to row
+const bandAt = (bands, t) => bands.reduce((most, [place, reach, half]) =>
+  Math.max(most, reach * (1 - smooth(half * 0.3, half, Math.abs(t - place)))), 0);
 
 const layers = (fn) => Array.from({ length: LAYERS }, (_, k) => fn(k));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -106,7 +117,7 @@ export const STATES = {
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
       .map((t, i) => [t, [0.5, 0.25, 0.8, 0.35, 1.0, 0.3, 0.65, 1.15, 0.4, 0.9, 0.3, 1.18][i], 0.022, 0.022]),
     shape: parabola,
-    loop: 14, motion: { stack: 1 },
+    loop: 14, motion: { stack: 1 }, intricate: true,
     layersAt(t) {
       const weights = this.events.map((e) => hold(e, t));
       const load = mean(weights);
@@ -192,10 +203,12 @@ export function colorsAt(load) {
     Math.round(lerp(channel(a.colors[key], i), channel(b.colors[key], i), f)).toString(16).padStart(2, "0")).join("")]));
 }
 
+const BANDS = STOPS.map((stop) => stop.motion.stack && [0, 1].map((side) => bandsFrom(stop.events, side, stop.intricate)));
+
 // How far the bands reach at each distance from the centre, above or below it
 function outline(load, side, t) {
   const [a, b, f] = between(load);
-  const of = (state) => (state.motion.stack ? bands(state.events, side, t) : 0);
+  const of = (state) => (state.motion.stack ? bandAt(BANDS[STOPS.indexOf(state)][side], t) : 0);
   const share = [a.motion.stack ? 1 - f : 0, b.motion.stack ? f : 0];
   const total = share[0] + share[1];
   return total ? (of(a) * share[0] + of(b) * share[1]) / total : 0;
