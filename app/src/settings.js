@@ -15,7 +15,6 @@ export const SLIDERS = {
     rows: ["Rows", 4, 24, 0.5],
     pinch: ["Pinch", 0, 12, 0.1],
     size: ["Shape size", 0.3, 1, 0.01],
-    blur: ["Blur", 0, 1, 0.01],
     shine: ["Shine", 0, 1, 0.01],
     bands: ["Bands", 0.5, 8, 0.1],
     core: ["Core", 0, 0.9, 0.01],
@@ -46,7 +45,7 @@ export const PALETTES = {
 export const DEFAULTS = {
   load: 0, shape: "circle",
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 60,
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, blur: 0.6, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, shift: 0.5, bend: 0.5,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, shift: 0.5, bend: 0.5,
   ...PALETTES.Magenta,
 };
 

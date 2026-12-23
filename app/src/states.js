@@ -66,7 +66,7 @@ function bandsFrom({ events, intricate }, side, complexity) {
   return marks.map(([place, size, seen], i) => {
     const before = marks[i - 1]?.[0] ?? -place, after = marks[i + 1]?.[0] ?? 2 - place;
     const room = Math.min(place - before, after - place) / 2;
-    return [place, (0.55 + 0.45 * size) * seen, Math.min(0.085, room * (0.55 + 0.7 * size))];
+    return [place, (0.55 + 0.45 * size) * seen, Math.min(0.085, room * (0.65 + 0.7 * size))];
   });
 }
 
@@ -122,7 +122,7 @@ export const STATES = {
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255]),
     shape: parabola,
-    motion: { stack: 1, pile: 0.6, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
+    motion: { stack: 1, pile: 0.6, cross: 1, flow: 0.6, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
     layersAt(t) { return layers((k) => (k < 5 ? 0.45 : 0.1) + 0.1 * mean(this.events.map((e) => hold(e, t)))); },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },

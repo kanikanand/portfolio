@@ -8,7 +8,7 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend, uBlur;
+uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform float uRound, uRings, uStack, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
@@ -56,7 +56,7 @@ float bandsAt(float away, bool first) {
   float reach = first ? one.r : one.g;
   // A second, slower run follows in the same direction. Where the two overlap they cancel, so the
   // pile keeps splitting into thick and thin instead of filling up.
-  vec4 two = curve(uPhase - 1.5 * outward(away) + 0.37, 4);
+  vec4 two = curve(uPhase - 1.7 * outward(away) + 0.37, 4);
   float other = 0.9 * uPile * (first ? two.g : two.r);
   reach = reach + other - 2.0 * reach * other;
   float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
@@ -263,44 +263,35 @@ void main() {
     float across = stripe(abs(pos.y) + torn, pos.y > 0.0), down = stripe(abs(pos.x) * 1.15 + torn, pos.x > 0.0);
     sum *= (1.0 - 2.0 * uCross * down) * (1.0 - 2.0 * uCross * across);
   }
-  // Blur softens each shape on its own, from its edge inwards. Small shapes get
-  // less of it, or they would wash out and take the larger forms with them.
-  vec2 restBox = restPx / split;
-  float blur = uBlur * mix(0.3, 1.0, smoothstep(5.0, 24.0, min(restBox.x, restBox.y)));
-  radius = min(0.5, radius * (1.0 + 0.1 * blur));
-  float cover = 1.0 - smoothstep(mix(radius - aa, 0.1 * radius, blur), radius + aa, r);
+  float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
   // The other shapes are measured in pixels, so corners stay true in any cell
   vec2 box = cellPx / split;
   float small = min(box.x, box.y);
   if (uShape > 0) {
     vec2 at = abs(q) * box, half_ = box * radius;
-    float d, depth;                                 // distance to the edge, and from there to the middle
+    float d;
     if (uShape == 1) {
       // Upright bars with a gap at each end, so each one is seen to move
       d = max(at.x - half_.x * 0.62, at.y - half_.y * 0.94);
-      depth = min(half_.x * 0.62, half_.y * 0.94);
     } else if (uShape == 3) {
       d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
-      depth = half_.x * half_.y / length(half_);
     } else {
       float corner = 0.2 * min(half_.x, half_.y);
       vec2 e = at - half_ * 0.92 + corner;
       d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - corner;
-      depth = 0.92 * min(half_.x, half_.y);
     }
-    cover = 1.0 - smoothstep(-0.7 - 0.8 * depth * blur, 0.7, d);
+    cover = 1.0 - smoothstep(-0.7, 0.7, d);
     r = length(at) / small;                         // receptors stay round
     aa = 0.75 / small;
   }
 
-  aa += 0.12 * blur;                               // receptor rings blur as well
   vec3 color;
   float light;
   if (uMode == 0) {
     // Dark and light change over through the background colour, never in one jump
     light = step(0.0, sum);
-    color = mix(uBg, light > 0.5 ? uPaper : uInk, smoothstep(0.0, 0.06, abs(sum)));
+    color = mix(uBg, light > 0.5 ? uPaper : uInk, smoothstep(0.0, 0.22, abs(sum)));
     if (hash(dotId + 31.0) < uChaos * 0.09) color = uAccent;
 
     // Receptors: dots with a ring and a pupil
