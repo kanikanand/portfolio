@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, GLOW, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STOPS, colorsAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
 
 const FILLS = { 1: "Two tones", 2: "Original colours" };
 
-const AURA_CHIP = { bg: "#fff229", ink: "#14b899", paper: "#f25775", accent: "#6640f2" };
 const sameColors = (a, b) => Object.keys(COLORS).every((k) => a[k] === b[k]);
 
 function describeLoad(load) {
@@ -177,11 +176,11 @@ export default function App() {
           <section>
             <h2>Colours</h2>
             <div className="palettes">
-              {Object.entries({ ...PALETTES, Graph: { ...colorsAt(settings.load), glow: 0 } }).map(([name, colors]) => (
+              {Object.entries({ ...PALETTES, Graph: colorsAt(settings.load) }).map(([name, colors]) => (
                 <button key={name} aria-pressed={sameColors(settings, colors)}
                   onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                   <span className="chip" aria-hidden="true">
-                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: colors.glow ? AURA_CHIP[c] : colors[c] }} />)}
+                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: colors[c] }} />)}
                   </span>
                   {name}
                 </button>
@@ -192,7 +191,6 @@ export default function App() {
                 <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />
               ))}
             </div>
-            <Slider id="glow" spec={GLOW} value={settings.glow} onChange={set} />
           </section>
 
           <section>

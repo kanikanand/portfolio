@@ -15,6 +15,7 @@ export const SLIDERS = {
     rows: ["Rows", 4, 24, 0.5],
     pinch: ["Pinch", 0, 12, 0.1],
     size: ["Shape size", 0.3, 1, 0.01],
+    blur: ["Blur", 0, 1, 0.01],
     shine: ["Shine", 0, 1, 0.01],
     bands: ["Bands", 0.5, 8, 0.1],
     core: ["Core", 0, 0.9, 0.01],
@@ -31,29 +32,25 @@ export const IMAGE_SLIDERS = {
   bend: ["Shape shift", 0, 1, 0.01],
 };
 
-// Replaces the light shapes' colour with soft halos
-export const GLOW = ["Glow", 0, 1, 0.01];
-
 export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shapes", accent: "Accent" };
 
 // "Graph" is added in the interface, from the chosen state's own colours
 export const PALETTES = {
-  Aura: { bg: "#000000", ink: "#050308", paper: "#f3c9dc", accent: "#ff7a14", glow: 1 },
-  Magenta: { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee", accent: "#ffd23f", glow: 0 },
-  Ultramarine: { bg: "#1b2bff", ink: "#05061f", paper: "#ffe9c9", accent: "#ff5a36", glow: 0 },
-  Vermilion: { bg: "#ff3b1f", ink: "#1d0b1e", paper: "#ffd9c0", accent: "#5ce0d2", glow: 0 },
-  Moss: { bg: "#0f4a35", ink: "#04130e", paper: "#d8f26b", accent: "#ff7ab8", glow: 0 },
-  Mono: { bg: "#8c8c8c", ink: "#0a0a0a", paper: "#f7f7f7", accent: "#ffffff", glow: 0 },
+  Magenta: { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee", accent: "#ffd23f" },
+  Ultramarine: { bg: "#1b2bff", ink: "#05061f", paper: "#ffe9c9", accent: "#ff5a36" },
+  Vermilion: { bg: "#ff3b1f", ink: "#1d0b1e", paper: "#ffd9c0", accent: "#5ce0d2" },
+  Moss: { bg: "#0f4a35", ink: "#04130e", paper: "#d8f26b", accent: "#ff7ab8" },
+  Mono: { bg: "#8c8c8c", ink: "#0a0a0a", paper: "#f7f7f7", accent: "#ffffff" },
 };
 
 export const DEFAULTS = {
   load: 0, shape: "circle",
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 60,
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, shift: 0.5, bend: 0.5,
-  ...PALETTES.Aura,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, blur: 0.6, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, shift: 0.5, bend: 0.5,
+  ...PALETTES.Magenta,
 };
 
-const ALL_SLIDERS = Object.assign({ glow: GLOW }, IMAGE_SLIDERS, ...Object.values(SLIDERS));
+const ALL_SLIDERS = Object.assign({}, IMAGE_SLIDERS, ...Object.values(SLIDERS));
 
 // Settings live in the URL hash. Anything missing or invalid falls back to the
 // default for the chosen load.
@@ -69,7 +66,6 @@ export function fromHash(hash) {
   for (const key of Object.keys(COLORS)) {
     if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
-  if (params.has("bg") && !params.has("glow")) s.glow = 0;     // links from before the glow
   if (Object.hasOwn(SHAPES, params.get("shape") ?? "")) s.shape = params.get("shape");
   return s;
 }

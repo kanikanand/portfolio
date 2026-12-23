@@ -15,9 +15,6 @@ Each state is made out of the one before it:
 3. **Stacking:** the bands no longer dissolve, and pile up all over
 4. **Fried:** vertical bands cut through the same pile
 
-The Aura palette lights the shapes with soft halos of colour: one in the middle
-at the lowest load, and more joining as it rises.
-
 Spacing and amplitude are artistic choices, not experimental values.
 
 Open `index.html` in a browser to use it. That file is generated, so don't edit
