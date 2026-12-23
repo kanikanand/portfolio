@@ -25,6 +25,9 @@ export const SLIDERS = {
 // The order matches uShape in the shader
 export const SHAPES = { circle: "Circle", rib: "Rib", block: "Block", diamond: "Diamond" };
 
+// Shown with the image
+export const BLEND = ["Motion", 0, 1, 0.01];
+
 export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shapes", accent: "Accent" };
 
 // "Graph" is added in the interface, from the chosen state's own colours
@@ -39,11 +42,11 @@ export const PALETTES = {
 export const DEFAULTS = {
   load: 1, shape: "rib",
   distortion: 0.9, complexity: 1, trail: 0.06, loop: loopAt(1),
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, shine: 0.85, bands: 2.2, core: 0.5, fade: 1, blend: 0.65,
   ...PALETTES.Magenta,
 };
 
-const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
+const ALL_SLIDERS = Object.assign({ blend: BLEND }, ...Object.values(SLIDERS));
 
 // Settings live in the URL hash. Anything missing or invalid falls back to the
 // default for the chosen load.

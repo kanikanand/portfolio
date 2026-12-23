@@ -47,8 +47,10 @@ fieldset:disabled :disabled { opacity: 1; }
 .upload { display: block; text-align: center; border-style: dashed; }
 .upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .upload:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 13px; }
 .file { margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wide { width: 100%; margin-top: 8px; }
+.segments + .slider { margin-top: 8px; }
 .segments { display: flex; gap: 8px; }
 .segments button { flex: 1; padding-inline: 4px; }
 

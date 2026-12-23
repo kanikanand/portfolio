@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
+import { BLEND, CANVAS, COLORS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STOPS, colorsAt, loopAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Timeline from "./Timeline.jsx";
@@ -41,6 +41,17 @@ function loadMedia(file) {
       img.src = url;
     }
   });
+}
+
+function Slider({ id, spec: [label, min, max, step], value, disabled, onChange }) {
+  return (
+    <label className="slider">
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled}
+        onChange={(e) => onChange(id, +e.target.value)} />
+      <output>{value}{id === "loop" && "s"}</output>
+    </label>
+  );
 }
 
 export default function App() {
@@ -192,6 +203,8 @@ export default function App() {
                     <button key={value} aria-pressed={mode === +value} onClick={() => setMode(+value)}>{label}</button>
                   ))}
                 </div>
+                <Slider id="blend" spec={BLEND} value={settings.blend} onChange={set} />
+                <p className="hint">0 keeps the image clean. Higher lets the motion break into it.</p>
                 <button className="wide" onClick={() => setMedia(null)}>Remove file</button>
               </>
             ) : (
@@ -205,14 +218,9 @@ export default function App() {
           {Object.entries(SLIDERS).map(([group, sliders]) => (
             <section key={group}>
               <h2>{group}</h2>
-              {Object.entries(sliders).map(([key, [label, min, max, step]]) => (
-                <label key={key} className="slider">
-                  <span>{label}</span>
-                  <input type="range" min={min} max={max} step={step} value={settings[key]}
-                    disabled={(!!media && ["bands", "core"].includes(key)) || (key === "shine" && settings.shape !== "rib")}
-                    onChange={(e) => set(key, +e.target.value)} />
-                  <output>{settings[key]}{key === "loop" && "s"}</output>
-                </label>
+              {Object.entries(sliders).map(([key, spec]) => (
+                <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set}
+                  disabled={key === "shine" && settings.shape !== "rib"} />
               ))}
               {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}
             </section>

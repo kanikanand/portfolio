@@ -31,7 +31,6 @@ const STILL = {
   stack: 0,     // the graph climbs the canvas
   chase: 0,     // the grid is drawn to a target that keeps moving
   sag: 0,       // the grid drops and hollows out
-  dark: 0,      // patches stop responding
   speed: 1,     // whole turns of each layer per loop
   detail: 1,    // fineness of the layers
 };
@@ -157,15 +156,6 @@ export const STATES = {
     },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
-  shutdown: {
-    number: "08", name: "Shutdown", note: "Receptors switch off, patch by patch.",
-    events: layers((i) => [0.06 + i * 0.08, Math.max(0, 0.16 - i * 0.022), 0.025, 0.025]),
-    shape: parabola,
-    loop: 14, motion: { dark: 1, speed: 2, detail: 1.45 },
-    dark: (t) => 0.25 + 0.6 * smooth(0, 0.93, t) * (1 - letGo(t)),
-    layersAt: () => ({ weights: layers(() => 0.95), fine: 0.85, chaos: 0.8 }),
-    colors: { bg: "#5a5755", ink: "#0d0d0d", paper: "#c9c4bf", accent: "#9a918c" },
-  },
 };
 
 export const STOPS = Object.values(STATES);
@@ -208,7 +198,7 @@ export function motionAt(load, t) {
   const [a, b, f] = between(load);
   const m = Object.fromEntries(Object.entries(STILL).map(([key, still]) =>
     [key, lerp(a.motion[key] ?? still, b.motion[key] ?? still, f)]));
-  const { regulated, anticipation, chasing, crash, shutdown } = STATES;
+  const { regulated, anticipation, chasing, crash } = STATES;
   return {
     round: m.round,
     stack: m.stack,
@@ -221,7 +211,6 @@ export function motionAt(load, t) {
     target: chasing.target(t),
     pull: chasing.target(t - 0.025),                // the grid is always a step behind
     sag: m.sag * crash.sag(t),
-    dark: m.dark * shutdown.dark(t),
   };
 }
 
