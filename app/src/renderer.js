@@ -2,7 +2,7 @@ import { FRAG, VERT } from "./shaders.js";
 import { CANVAS, SHAPES } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
 
-const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Shift", "Bend"];
+const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Bend"];
 const MOTIONS = ["Round", "Rings", "Stack", "Dissolve", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
 const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 

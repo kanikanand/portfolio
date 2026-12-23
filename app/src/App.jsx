@@ -239,7 +239,8 @@ export default function App() {
           {Object.entries(SLIDERS).map(([group, sliders]) => (
             <section key={group}>
               <h2>{group}</h2>
-              {Object.entries(sliders).map(([key, spec]) => (
+              {/* Bands belong to the pattern, so an image has none */}
+              {Object.entries(sliders).filter(([key]) => !(media && key === "bands")).map(([key, spec]) => (
                 <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
               ))}
               {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}

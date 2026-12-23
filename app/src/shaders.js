@@ -8,10 +8,10 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uShift, uBend;
+uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 uniform float uRound, uRings, uStack, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
-uniform int uShape;                 // 0 circle, 1 rib, 2 block, 3 diamond
+uniform int uShape;                 // 0 circle, 1 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
@@ -155,20 +155,14 @@ float stir(vec2 pos, float level, float flare) {
   return f / (1.0 + abs(f));
 }
 
-vec3 turnHue(vec3 c, float angle) {
-  vec3 axis = vec3(0.57735);
-  return c * cos(angle) + cross(axis, c) * sin(angle) + axis * dot(axis, c) * (1.0 - cos(angle));
-}
-
-// An image form's colour: only ever the pure colours, never a tint. The line marks
-// the forms that a passing wave picks out.
-vec3 mediaColor(vec2 pos, float lodCells, float line, out float light) {
+// An image form shows the picture's own light and dark, or its own colour, and
+// nothing else. Colour moves because the forms travel across the picture.
+vec3 mediaColor(vec2 pos, float lodCells, out float light) {
   float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
   vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
   vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
   light = step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
-  vec3 c = uMode == 2 ? mix(m.rgb, clamp(turnHue(m.rgb, 2.1) * 1.25, 0.0, 1.0), line)
-                      : mix(mix(uInk, uPaper, light), uAccent, line);
+  vec3 c = uMode == 2 ? m.rgb : mix(uInk, uPaper, light);
   return mix(uBg, c, m.a);
 }
 
@@ -243,7 +237,6 @@ void main() {
     if (pick < uFine * 0.35 && min(restPx.x, restPx.y) > 21.0) split = vec2(3.0);
     if (min(restPx.x / split.x, restPx.y / split.y) < 5.0) split = vec2(restPx.x > 2.0 * restPx.y ? 2.0 : 1.0, 1.0);
   }
-  if (uShape == 1 && split.x < 2.0) split.x = 2.0;   // ribs are slim, so two to a cell
   vec2 inCell = vec2(fract(u), fract(v)) * split;
   vec2 sub = min(floor(inCell), split - 1.0);
   vec2 q = inCell - sub - 0.5;
@@ -273,24 +266,16 @@ void main() {
     float across = stripe(abs(pos.y) + torn, pos.y > 0.0), down = stripe(abs(pos.x) * 1.15 + torn, pos.x > 0.0);
     sum *= (1.0 - 2.0 * down) * (1.0 - 2.0 * across);
   }
+  // Rings have no hard edges: forms shrink where light turns to dark
+  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
-  // The other shapes are measured in pixels, so corners stay true in any cell
+  // Diamonds are measured in pixels, so their edges stay crisp in any cell
   vec2 box = cellPx / split;
   float small = min(box.x, box.y);
   if (uShape > 0) {
     vec2 at = abs(q) * box, half_ = box * radius;
-    float d;
-    if (uShape == 1) {
-      // Upright bars with a gap at each end, so each one is seen to move
-      d = max(at.x - half_.x * 0.62, at.y - half_.y * 0.94);
-    } else if (uShape == 3) {
-      d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
-    } else {
-      float corner = 0.2 * min(half_.x, half_.y);
-      vec2 e = at - half_ * 0.92 + corner;
-      d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - corner;
-    }
+    float d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
     cover = 1.0 - smoothstep(-0.7, 0.7, d);
     r = length(at) / small;                         // receptors stay round
     aa = 0.75 / small;
@@ -316,15 +301,7 @@ void main() {
     color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
     if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * 0.6) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
   } else {
-    // Thin lines where the wave crosses set heights, like contours on a map
-    float step_ = uBands * 0.5, crossing = abs(fract(stirred * step_) - 0.5) / step_;
-    color = mediaColor(pos, 2.0 * extent.y * split.y, 1.0 - step(0.09 * uShift, crossing), light);
-
-    // Receptors: a ring and a pupil in the opposite colour
-    if (uMode == 1 && hash(dotId + 53.0) < uChaos * 0.3 * uShift && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
-      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
-      color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
-    }
+    color = mediaColor(pos, 2.0 * extent.y * split.y, light);
   }
 
   // Shine: edges turn away from the light, with a glint on each form
