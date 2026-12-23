@@ -1,4 +1,6 @@
-// The states of the dopamine load slider, lowest first. Regulated, Stacking and
+// The states of the dopamine load slider. Each leads to the next: regulated
+// dopamine builds anticipation, which leads to stacking, then to fried receptors
+// and finally to a crash. Regulated, Stacking and
 // Fried are traced from the concept charts, and the others follow their style.
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
@@ -26,10 +28,8 @@ export const letGo = (t) => smooth(0.965, 1, t);
 const STILL = {
   round: 0,     // rest in circles instead of a tall core
   ripple: 0,    // rings spread from each stimulus
-  breathe: 0,   // slow swelling of the whole grid
   lean: 0,      // tighten before a peak, then spring open
   stack: 0,     // the graph climbs the canvas
-  chase: 0,     // the grid is drawn to a target that keeps moving
   sag: 0,       // the grid drops and hollows out
   speed: 1,     // whole turns of each layer per loop
   detail: 1,    // fineness of the layers
@@ -43,16 +43,8 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 //   fine     share of dots that split into smaller dots
 //   chaos    broken symmetry, twitching, receptors and accent colour
 export const STATES = {
-  baseline: {
-    number: "01", name: "Baseline", note: "A steady low hum. The whole grid breathes.",
-    events: [0.125, 0.375, 0.625, 0.875].map((t) => [t, 0.2, 0.125, 0.125]),
-    shape: swell,
-    loop: 16, motion: { round: 1, breathe: 1 },
-    layersAt: () => ({ weights: layers(() => 0), fine: 0, chaos: 0 }),
-    colors: { bg: "#4f86a8", ink: "#081a26", paper: "#e6f1f7", accent: "#ffd9a0" },
-  },
   regulated: {
-    number: "02", name: "Regulated", note: "A stone in water. It spreads, then settles.",
+    number: "01", name: "Regulated", note: "A stone in water. It spreads, then settles.",
     events: [
       [0.103, 1.217, 0.045, 0.092],
       [0.355, 0.75, 0.051, 0.092],
@@ -73,7 +65,7 @@ export const STATES = {
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
   anticipation: {
-    number: "03", name: "Anticipation", note: "Tightens before each reward, then springs open.",
+    number: "02", name: "Anticipation", note: "Tightens before each reward, then springs open.",
     events: [[0.2, 0.75, 0.17, 0.05], [0.45, 0.85, 0.18, 0.05], [0.68, 0.95, 0.16, 0.05], [0.9, 1.1, 0.15, 0.05]],
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
     loop: 14, motion: { round: 0.5, lean: 1 },
@@ -91,7 +83,7 @@ export const STATES = {
     colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
   },
   stacking: {
-    number: "04", name: "Stacking", note: "Hits pile up the canvas, closer and closer.",
+    number: "03", name: "Stacking", note: "Hits pile up the canvas, closer and closer.",
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
       .map((t) => [t, 0.67, 0.022, 0.022]),
     shape: parabola,
@@ -111,41 +103,8 @@ export const STATES = {
     },
     colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", accent: "#ffd23f" },
   },
-  chasing: {
-    number: "05", name: "Chasing", note: "Wanting grows, reward shrinks. The target keeps moving.",
-    // Pairs: a rising want, then a smaller and smaller reward
-    events: [0.08, 0.27, 0.46, 0.65, 0.84].flatMap((t, i) => [
-      [t, 0.5 + i * 0.14, 0.045, 0.03], [t + 0.07, 0.42 - i * 0.09, 0.025, 0.03],
-    ]),
-    shape: swell,
-    loop: 14, motion: { chase: 1 },
-    // A closed path, so the chase never ends
-    target: (t) => [0.62 * Math.sin(4 * Math.PI * t), 0.66 * Math.sin(6 * Math.PI * t + 0.6)],
-    layersAt(t) {
-      const want = clamp(curveOf(this, t));
-      return { weights: layers((k) => (k < 7 ? 0.4 + 0.25 * want : 0.2)), fine: 0.35, chaos: 0.2 };
-    },
-    colors: { bg: "#e0503f", ink: "#1f0806", paper: "#ffe0d6", accent: "#5ce0d2" },
-  },
-  crash: {
-    number: "06", name: "Crash", note: "The high ends and falls below baseline.",
-    events: [
-      [0.1, 1.15, 0.05, 0.05], [0.24, -0.45, 0.09, 0.14],
-      [0.55, 0.85, 0.05, 0.05], [0.7, -0.6, 0.1, 0.2],
-    ],
-    shape: swell,
-    loop: 14, motion: { sag: 1 },
-    sag(t) {
-      return this.events.filter(([, amp]) => amp < 0).reduce((sum, e) => sum - pulse(e, this.shape, t), 0) / 0.6;
-    },
-    layersAt(t) {
-      const low = clamp(this.sag(t));
-      return { weights: layers(() => 0.65 - 0.3 * low), fine: 0.5, chaos: 0.4 - 0.2 * low };
-    },
-    colors: { bg: "#6d62b5", ink: "#0f0b22", paper: "#e9e5fb", accent: "#ff8f6b" },
-  },
   fried: {
-    number: "07", name: "Fried", note: "Everything fires at once. Each hit registers less.",
+    number: "04", name: "Fried", note: "Everything fires at once. Each hit registers less.",
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255]),
     shape: parabola,
@@ -155,6 +114,26 @@ export const STATES = {
       return { weights: layers(() => 0.8 + 0.2 * load), fine: 0.65 + 0.3 * load, chaos: 0.6 + 0.4 * load };
     },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
+  },
+  crash: {
+    number: "05", name: "Crash", note: "Fried gives out. Each drop is deeper than the last.",
+    // Weaker and weaker hits, each followed by a bigger drop below baseline
+    events: [
+      [0.07, 0.5, 0.0255, 0.0255], [0.19, -0.45, 0.07, 0.1],
+      [0.37, 0.3, 0.0255, 0.0255], [0.5, -0.7, 0.07, 0.11],
+      [0.67, 0.15, 0.0255, 0.0255], [0.81, -0.95, 0.08, 0.17],
+    ],
+    shape: swell,
+    loop: 14, motion: { sag: 1, speed: 3, detail: 1.45 },
+    sag(t) {
+      return this.events.filter(([, amp]) => amp < 0).reduce((sum, e) => sum - pulse(e, this.shape, t), 0);
+    },
+    // Fried's full overload, which drops out with every dip
+    layersAt(t) {
+      const left = 1 - clamp(this.sag(t));
+      return { weights: layers(() => 0.25 + 0.75 * left), fine: 0.35 + 0.6 * left, chaos: left };
+    },
+    colors: { bg: "#6d62b5", ink: "#0f0b22", paper: "#e9e5fb", accent: "#ff8f6b" },
   },
 };
 
@@ -198,18 +177,14 @@ export function motionAt(load, t) {
   const [a, b, f] = between(load);
   const m = Object.fromEntries(Object.entries(STILL).map(([key, still]) =>
     [key, lerp(a.motion[key] ?? still, b.motion[key] ?? still, f)]));
-  const { regulated, anticipation, chasing, crash } = STATES;
+  const { regulated, anticipation, crash } = STATES;
   return {
     round: m.round,
     stack: m.stack,
     speed: Math.round(m.speed),                     // whole turns, so loops still join
     detail: m.detail,
     ripples: regulated.ripples(t).map(([age, strength]) => [age, strength * m.ripple]),
-    breath: m.breathe * Math.sin(4 * Math.PI * t),
     lean: m.lean * anticipation.lean(t),
-    chase: m.chase,
-    target: chasing.target(t),
-    pull: chasing.target(t - 0.025),                // the grid is always a step behind
     sag: m.sag * crash.sag(t),
   };
 }
