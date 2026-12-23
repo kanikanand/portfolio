@@ -15,7 +15,7 @@ function describeLoad(load) {
   return `${Math.round((load % 1) * 100)}% of the way from ${from.name} to ${to.name}.`;
 }
 
-const fileName = (load) => (Number.isInteger(load) ? STOPS[load].name.toLowerCase() : `load-${load}`);
+const fileName = (load) => (Number.isInteger(load) ? STOPS[load].name.toLowerCase().replaceAll(" ", "-") : `load-${load}`);
 
 function download(blob, name) {
   const a = document.createElement("a");

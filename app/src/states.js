@@ -41,9 +41,10 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 //   weights  strength of each layer
 //   fine     share of dots that split into smaller dots
 //   chaos    broken symmetry, twitching, receptors and accent colour
+// The keys are the working names from the concept charts. `name` is what people see.
 export const STATES = {
   regulated: {
-    number: "01", name: "Regulated", note: "A stone in water. It spreads, then settles.",
+    number: "01", name: "Touch grass", note: "A ripple, then back to calm. Unbothered.",
     events: [
       [0.103, 1.217, 0.045, 0.092],
       [0.355, 0.75, 0.051, 0.092],
@@ -64,7 +65,7 @@ export const STATES = {
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
   anticipation: {
-    number: "02", name: "Anticipation", note: "Tightens before each reward, then springs open.",
+    number: "02", name: "Lowkey hyped", note: "Tensing up for the drop. Wait for it.",
     events: [[0.2, 0.75, 0.17, 0.05], [0.45, 0.85, 0.18, 0.05], [0.68, 0.95, 0.16, 0.05], [0.9, 1.1, 0.15, 0.05]],
     shape: (x) => (x < 0 ? Math.max(0, 1 + x) ** 2.4 : swell(x)),
     loop: 14, motion: { round: 0.5, lean: 1 },
@@ -82,7 +83,7 @@ export const STATES = {
     colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
   },
   stacking: {
-    number: "03", name: "Stacking", note: "Hits pile outwards from the core, closer and closer.",
+    number: "03", name: "Doomscrolling", note: "Just one more. Then one more. Then one more.",
     events: [0.073, 0.246, 0.387, 0.497, 0.585, 0.654, 0.713, 0.764, 0.812, 0.859, 0.905, 0.954]
       .map((t) => [t, 0.67, 0.022, 0.022]),
     shape: parabola,
@@ -103,7 +104,7 @@ export const STATES = {
     colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", accent: "#ffd23f" },
   },
   fried: {
-    number: "04", name: "Fried", note: "Everything fires at once. Each hit registers less.",
+    number: "04", name: "Cooked", note: "Everything hits at once and nothing lands.",
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255]),
     shape: parabola,
