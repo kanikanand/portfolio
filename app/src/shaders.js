@@ -10,7 +10,7 @@ uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
-uniform float uRound, uRings, uStack, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
+uniform float uRound, uRings, uStack, uPush, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -59,8 +59,9 @@ float bandsAt(float away, bool first) {
   // A second run moves at its own pace. Where the two overlap they cancel, so the
   // pile keeps splitting into thick and thin instead of filling up.
   vec4 two = curve(2.0 * uPhase - 1.5 * outward(away) + 0.37, 4);
-  float other = 0.9 * uPile * (first ? two.g : two.r);
-  reach = reach + other - 2.0 * reach * other;
+  float other = 0.9 * uPile * max(0.0, first ? two.g : two.r);
+  float high = max(0.0, reach);
+  reach = min(0.0, reach) + high + other - 2.0 * high * other;
   float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
   return reach * mix(1.0, dissolved, uDissolve);
 }
@@ -124,17 +125,13 @@ float layersAt(vec2 pos) {
   return sum;
 }
 
-// Rings: every high of the graph is a light ring with a dark one behind it. The
-// further out it gets the higher the graph has to be to show, so a ring starts
-// broad, thins out and is gone, and a bigger high carries further. Only colour
-// travels. The grid stays flat and still.
+// Rings: each hit sends out one thick band and then thinner and thinner ones, which
+// weaken until only the resting shape is left. Only colour travels. The grid stays
+// flat and still.
 float rings(vec2 pos) {
   if (uRings == 0.0) return 0.0;
-  float r = length(pos * vec2(1.0, uRes.y / uRes.x)), t = timeAt(r);
-  float needed = mix(0.03, 1.25, smoothstep(0.1, 1.45, r)) + max(0.0, 0.85 - uRings);   // thinner as they give way
-  float light = smoothstep(needed, needed + 0.06, curve(t, 0).r);
-  float dark = smoothstep(needed, needed + 0.06, curve(t + 0.13, 0).r) * (1.0 - light) * (1.0 - smoothstep(0.7, 0.8, r));
-  return uRings * (light - dark);
+  float r = length(pos * vec2(1.0, uRes.y / uRes.x));
+  return uRings * (1.0 - smoothstep(0.7, 1.6, r)) * curve(timeAt(r), 0).g;
 }
 
 // Below 0 is dark, above 0 is light. With no layers on this is clean ovals
@@ -143,7 +140,10 @@ float tone(vec2 pos, float level, float flare) {
   vec2 a = abs(pos);
   float ring = length(vec2(a.x, max(0.0, a.y - uCore) * 2.0));
   float circle = max(0.0, length(pos * vec2(1.0, uRes.y / uRes.x)) * 0.85 + (0.5 - uCore) * 0.4);
-  ring = mix(ring, circle, uRound);
+  // A high opens the form up a little. Below baseline it closes in.
+  float graph = curve(timeAt(length(pos * vec2(1.0, uRes.y / uRes.x))), 0).r;
+  circle -= uDistortion * (0.1 * max(0.0, graph) + 0.75 * min(0.0, graph));
+  ring = mix(ring, max(0.0, circle), uRound);
   float sum = 1.15 * sin((ring + 0.15 - 0.12 * level - flare) * uBands * PI);
   return sum + 2.3 * rings(pos) + layersAt(pos);
 }
@@ -187,7 +187,7 @@ void main() {
   float t = timeAt(abs(rowY));
   float reach = bandsAt(abs(rowY), rowY > 0.0);
   float level = mix(curve(t, 0).r * mix(1.0, 0.15, uRound), reach, uStack);
-  float flare = mix(0.34, 0.62, uPile * (1.0 - 0.4 * uCross)) * uDistortion * mix(0.6 * level * (1.0 - uRound), reach, uStack) * mix(1.0, uStack, uRound);
+  float flare = uPush * uDistortion * mix(0.6 * level * (1.0 - uRound), reach, uStack) * mix(1.0, uStack, uRound);
   for (int k = 0; k < LAYERS; k += 4) {
     vec4 w = curve(t, 1 + k / 4);
     weights[k] = w.x; weights[k + 1] = w.y; weights[k + 2] = w.z; weights[k + 3] = w.w;

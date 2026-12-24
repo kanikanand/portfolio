@@ -10,9 +10,9 @@ affected.
 
 Each state is made out of the one before it:
 
-1. **Regulated:** broad rings that thin out, slow down and fade
-2. **Anticipating:** the same rings, disturbed by small bands that dissolve again
-3. **Stacking:** the bands no longer dissolve, and pile up all over
+1. **Regulated:** one slow swell sends out a thick ring, then thinner ones, then calm
+2. **Anticipating:** a sharp spike does the same faster, then drops below baseline
+3. **Stacking:** highs come sooner and sooner, and every drop is deeper
 4. **Fried:** vertical bands cut through the same pile
 
 Dark forms fuse with their dark neighbours like drops of liquid, while the light
