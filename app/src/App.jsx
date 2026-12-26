@@ -98,7 +98,10 @@ export default function App() {
   }, [media]);
 
   useEffect(() => {
-    const id = setTimeout(() => history.replaceState(null, "", toHash(settings)), 200);
+    const id = setTimeout(() => {
+      // Previews may not change their address. There the settings just aren't kept in it.
+      try { history.replaceState(null, "", toHash(settings)); } catch { /* not allowed here */ }
+    }, 200);
     return () => clearTimeout(id);
   }, [settings]);
 
