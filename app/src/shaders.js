@@ -335,13 +335,15 @@ uniform float uScale;               // size of the source against the target
 uniform float uReach;               // one standard deviation, as a share of a cell
 uniform vec2 uAxis;
 uniform bool uTight;
+uniform float uFixed;               // above 0: the same reach everywhere, in pixels
 uniform vec2 uRes;
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(uImage, 0)) * uScale;
   vec2 cell = texture(uCell, uv).rg * 128.0;
   if (uTight) cell = vec2(min(cell.x, cell.y));
-  vec2 step_ = uAxis * clamp(cell * uReach, 2.0, 32.0) / uRes;
+  vec2 reach = uFixed > 0.0 ? vec2(uFixed) : clamp(cell * uReach, 2.0, 32.0);
+  vec2 step_ = uAxis * reach / uRes;
   vec4 sum = vec4(0.0);
   float total = 0.0;
   for (int i = -10; i <= 10; i++) {
@@ -364,4 +366,56 @@ void main() {
   if (wide.a > dark.a) dark = wide;
   float fused = smoothstep(0.4, 0.56, dark.a) * smoothstep(0.0, 0.08, uFuse) * (1.0 - image.a);
   outColor = vec4(mix(image.rgb, dark.rgb / max(dark.a, 1e-3), fused), 1.0);
+}`;
+
+// Acid: the forms are melted into a height map, a broad landscape is laid under it,
+// and the height picks a colour. Steep edges turn into thin contour lines and flat
+// areas into pools. As the pattern moves, the colours run.
+export const ACID = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
+uniform vec2 uRes;
+uniform float uAcid, uContours, uLand, uPhase;
+uniform vec3 uBg, uInk, uPaper, uAccent;
+out vec4 outColor;
+
+const float TAU = 6.2831853;
+
+vec3 ramp(float x) {
+  vec3 soft = mix(uAccent, uPaper, 0.45);
+  vec3 warm = mix(uInk, 1.0 - uBg, 0.22);          // the odd one out, opposite the background
+  vec3 colors[13] = vec3[13](uInk, warm, uInk, uPaper, uAccent, soft, soft, uAccent, uPaper, uBg, uBg, mix(uBg, 1.0 - uBg, 0.6), uBg);
+  float stops[13] = float[13](0.0, 0.06, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
+  vec3 c = colors[0];
+  for (int i = 1; i < 13; i++) c = mix(c, colors[i], smoothstep(stops[i - 1], stops[i], x));
+  return c;
+}
+
+// Smooth enlarging of a half-size image: four samples in place of sixteen
+float heightAt(sampler2D image, vec2 uv) {
+  vec2 size = vec2(textureSize(image, 0)), at = uv * size - 0.5, f = fract(at), i = floor(at);
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 a = (i - 0.5 + w1 / g0) / size, b = (i + 1.5 + w3 / g1) / size;
+  return g0.y * (g0.x * texture(image, a).a + g1.x * texture(image, vec2(b.x, a.y)).a)
+       + g1.y * (g0.x * texture(image, vec2(a.x, b.y)).a + g1.x * texture(image, b).a);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes, p = uv * 2.0 - 1.0;
+  // The landscape bends slowly. Whole turns, so the loop still joins.
+  float t = uPhase * TAU;
+  vec2 bend = 0.035 * vec2(sin(p.y * 4.1 + t) + 0.6 * sin(p.y * 9.3 - t), sin(p.x * 3.7 - t) + 0.7 * sin(p.x * 8.1 + t));
+  float broad = heightAt(uBroad, uv + bend);
+  float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
+  // Wide swells that drift up and down through the image
+  float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
+             + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
+  float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
+  // Contours above 1 fold the ramp back on itself, for more lines
+  float x = height * uContours;
+  x = abs(mod(x + 1.0, 2.0) - 1.0);
+  outColor = vec4(mix(texture(uImage, uv).rgb, ramp(x), uAcid), 1.0);
 }`;

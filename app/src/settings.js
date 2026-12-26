@@ -4,6 +4,12 @@ export const CANVAS = { width: 1080, height: 1350 };
 
 // [label, min, max, step]
 export const SLIDERS = {
+  Acid: {
+    acid: ["Acid", 0, 1, 0.01],
+    melt: ["Melt", 0, 1, 0.01],
+    contours: ["Contours", 0.4, 3, 0.05],
+    land: ["Swell", 0, 2, 0.05],
+  },
   Response: {
     distortion: ["Distortion", 0, 1, 0.01],
     complexity: ["Complexity", 0, 1, 0.01],
@@ -35,6 +41,7 @@ export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shap
 
 // "Graph" is added in the interface, from the chosen state's own colours
 export const PALETTES = {
+  Acid: { bg: "#1b9bcb", ink: "#8d8d8b", paper: "#d6d6d6", accent: "#ff3fb4" },
   Magenta: { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee", accent: "#ffd23f" },
   Ultramarine: { bg: "#1b2bff", ink: "#05061f", paper: "#ffe9c9", accent: "#ff5a36" },
   Vermilion: { bg: "#ff3b1f", ink: "#1d0b1e", paper: "#ffd9c0", accent: "#5ce0d2" },
@@ -44,9 +51,10 @@ export const PALETTES = {
 
 export const DEFAULTS = {
   load: 0, shape: "circle",
+  acid: 1, melt: 0.35, contours: 1, land: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, fuse: 0.6, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, bend: 0.5,
-  ...PALETTES.Magenta,
+  ...PALETTES.Acid,
 };
 
 const ALL_SLIDERS = Object.assign({}, IMAGE_SLIDERS, ...Object.values(SLIDERS));
