@@ -3,6 +3,7 @@ import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
 import { STOPS, colorsAt, loopSeconds } from "./states.js";
 import ColorField from "./ColorField.jsx";
+import SaveSheet from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
 const FILLS = { 1: "Two tones", 2: "Original colours" };
@@ -17,12 +18,16 @@ function describeLoad(load) {
 
 const fileName = (load) => (Number.isInteger(load) ? STOPS[load].name.toLowerCase().replaceAll(" ", "-") : `load-${load}`);
 
+const onPhone = matchMedia("(pointer: coarse)").matches;
+
 function download(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
+  document.body.append(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
 function loadMedia(file) {
@@ -61,6 +66,7 @@ export default function App() {
   const [mode, setMode] = useState(1);
   const [progress, setProgress] = useState(null);     // 0..1 while recording
   const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState(null);           // a finished file, on phones
 
   const canvasRef = useRef(null);
   const renderer = useRef(null);
@@ -69,7 +75,7 @@ export default function App() {
   const recording = progress !== null;
 
   // The render loop reads this, so changing a control never restarts it
-  useEffect(() => { live.current = { settings, playing, mode }; });
+  useEffect(() => { live.current = { settings, playing: playing && !saved, mode }; });
 
   useEffect(() => {
     try {
@@ -128,6 +134,13 @@ export default function App() {
     glide.current = requestAnimationFrame(step);
   }
 
+  // Phones only open their save sheet straight from a tap, and by the time a file is
+  // ready that tap is long gone. So there the file is shown first, with a button.
+  function deliver(blob, name) {
+    if (onPhone) setSaved(new File([blob], name, { type: blob.type }));
+    else download(blob, name);
+  }
+
   async function attempt(action) {
     setMessage("");
     try { await action(); } catch (e) { setMessage(e.message); }
@@ -135,15 +148,18 @@ export default function App() {
 
   const openFile = (file) => file && attempt(async () => setMedia(await loadMedia(file)));
 
-  const savePng = () => attempt(async () => download(await renderer.current.png(), `dope-${fileName(settings.load)}.png`));
+  const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dope-${fileName(settings.load)}.png`));
 
   const saveVideo = () => attempt(async () => {
     stopGlide();
+    // Keeps a phone from going to sleep halfway. Not every browser has it.
+    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
-      download(blob, `dope-${fileName(settings.load)}.${blob.type.split("/")[1]}`);
+      deliver(blob, `dope-${fileName(settings.load)}.${blob.type.split("/")[1]}`);
     } finally {
+      awake?.release();
       setProgress(null);
     }
   });
@@ -161,6 +177,8 @@ export default function App() {
         <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve at the chosen dopamine load"
           style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
+
+      {saved && <SaveSheet file={saved} onClose={() => setSaved(null)} />}
 
       <aside className="panel">
         <header>

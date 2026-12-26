@@ -24,7 +24,7 @@ function createProgram(gl, fragment) {
 
 export function videoType() {
   if (typeof MediaRecorder === "undefined") return null;
-  return ["video/mp4;codecs=avc1.640028", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
+  return ["video/mp4;codecs=avc1.640028", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
 // Draws the effect. `getState()` is read every frame and returns
@@ -248,7 +248,7 @@ export function createRenderer(canvas, getState, onPhase) {
       return new Promise((resolve, reject) => {
         const mimeType = videoType();
         const stream = canvas.captureStream(60);
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 20_000_000 });
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: matchMedia("(pointer: coarse)").matches ? 12_000_000 : 20_000_000 });
         const chunks = [];
         const finish = () => {
           recording = null;
