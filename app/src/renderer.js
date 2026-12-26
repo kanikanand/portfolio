@@ -134,8 +134,7 @@ export function createRenderer(canvas, getState, onPhase) {
 
   // Melts the forms and colours them by height
   function dissolve(settings) {
-    const motion = motionAt(settings.load);
-    const reach = Math.min(1.3, (0.1 + 0.9 * settings.melt) * motion.melt);
+    const reach = 0.15 + 0.85 * settings.melt;
     soften(full.textures[1], width, forms, { reach });
     soften(full.textures[0], width, lights, { reach });
     soften(forms.textures[0], half.w, broad, { fixed: 30 });
@@ -147,9 +146,6 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1f(acidLoc("uAcid"), settings.acid);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
     gl.uniform1f(acidLoc("uLand"), settings.land);
-    gl.uniform1i(acidLoc("uCurve"), 1);
-    gl.uniform1f(acidLoc("uSpread"), settings.spread);
-    for (const name of ["Round", "Flow", "Churn", "Sway"]) gl.uniform1f(acidLoc("u" + name), motion[name.toLowerCase()]);
     for (const name of COLORS) gl.uniform3fv(acidLoc("u" + name), rgb(settings[name.toLowerCase()]));
     [plain, forms, lights, broad].forEach((image, i) => bind(2 + i, image.textures[0]));
     draw(null);
