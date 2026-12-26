@@ -146,6 +146,7 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1f(acidLoc("uAcid"), settings.acid);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
     gl.uniform1f(acidLoc("uLand"), settings.land);
+    gl.uniform1i(acidLoc("uCurve"), 1);
     for (const name of COLORS) gl.uniform3fv(acidLoc("u" + name), rgb(settings[name.toLowerCase()]));
     [plain, forms, lights, broad].forEach((image, i) => bind(2 + i, image.textures[0]));
     draw(null);

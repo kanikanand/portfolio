@@ -299,18 +299,41 @@ export function timeline(load, complexity) {
   return [graph, busy];
 }
 
+// The graph as one soft wave, for the acid effect: smoothed, centred on 0 and
+// brought to about the same strength in every state. It stays gentler where highs
+// crowd together, so it never competes with the bands.
+function waveAt(load, complexity) {
+  const graph = graphAt(load, complexity), steps = 256, reach = 33;
+  const raw = Array.from({ length: steps }, (_, i) => graph(i / steps));
+  const soft = raw.map((_, i) => {
+    let sum = 0, total = 0;
+    for (let k = -reach; k <= reach; k++) {
+      const w = Math.exp(-0.5 * (k / 11) ** 2);
+      sum += w * raw[(i + k + steps) % steps];
+      total += w;
+    }
+    return sum / total;
+  });
+  const middle = mean(soft), spread = Math.sqrt(mean(soft.map((v) => (v - middle) ** 2)));
+  const gain = Math.min(6, 1 / (spread || 1));
+  return (t) => {
+    const x = t * steps, i = Math.floor(x) % steps;
+    return (lerp(soft[i], soft[(i + 1) % steps], x % 1) - middle) * gain;
+  };
+}
+
 export const CURVE_SAMPLES = 1024;
 export const CURVE_ROWS = 2 + LAYERS / 4;
 
-// Lookup texture for the shader. Row 0 is [graph, rings, 0, 0], the next rows hold the
+// Lookup texture for the shader. Row 0 is [graph, rings, wave, 0], the next rows hold the
 // layer strengths, four to a pixel, and the last is [bands above, bands below, 0, 0].
 export function curveData(load, complexity) {
   const data = new Float32Array(CURVE_SAMPLES * CURVE_ROWS * 4);
-  const graph = graphAt(load, complexity), rings = trainAt(load, complexity), gain = layerGain(complexity);
+  const graph = graphAt(load, complexity), rings = trainAt(load, complexity), gain = layerGain(complexity), wave = waveAt(load, complexity);
   const [above, below] = [0, 1].map((side) => outlineAt(load, side, complexity));
   for (let i = 0; i < CURVE_SAMPLES; i++) {
     const t = (i + 0.5) / CURVE_SAMPLES;
-    [graph(t), rings(t), 0, 0, ...layersAt(load, t).map((w) => w * gain), above(t), below(t)].forEach((value, n) => {
+    [graph(t), rings(t), wave(t), 0, ...layersAt(load, t).map((w) => w * gain), above(t), below(t)].forEach((value, n) => {
       data[(Math.floor(n / 4) * CURVE_SAMPLES + i) * 4 + (n % 4)] = value;
     });
   }

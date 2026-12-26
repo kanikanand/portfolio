@@ -376,6 +376,7 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
 uniform vec2 uRes;
+uniform sampler2D uCurve;
 uniform float uAcid, uContours, uLand, uPhase;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 out vec4 outColor;
@@ -410,9 +411,9 @@ void main() {
   vec2 bend = 0.035 * vec2(sin(p.y * 4.1 + t) + 0.6 * sin(p.y * 9.3 - t), sin(p.x * 3.7 - t) + 0.7 * sin(p.x * 8.1 + t));
   float broad = heightAt(uBroad, uv + bend);
   float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
-  // Wide swells that drift up and down through the image
-  float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
-             + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
+  // Wide swells that drift through the image, in the shape of the graph
+  float along = p.y + 0.26 * sin(p.x * 1.9 + t) + 0.1 * sin(p.x * 5.3 - t);
+  float land = 0.75 * texture(uCurve, vec2(uPhase + 0.5 * along, 0.1)).b;
   float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
