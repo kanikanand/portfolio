@@ -376,7 +376,8 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
 uniform vec2 uRes;
-uniform float uAcid, uContours, uLand, uPhase;
+uniform sampler2D uCurve;
+uniform float uAcid, uContours, uLand, uPhase, uRound, uFlow, uSpread, uChurn, uSway;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 out vec4 outColor;
 
@@ -403,17 +404,34 @@ float heightAt(sampler2D image, vec2 uv) {
        + g1.y * (g0.x * texture(image, vec2(a.x, b.y)).a + g1.x * texture(image, b).a);
 }
 
+// The graph at a point, laid out from the centre as in the pattern: in rings, or for
+// Stacking and Fried in long layers above and below
+float graphAt(vec2 p) {
+  float away = mix(length(p * vec2(0.3, 1.0)), length(p * vec2(1.0, uRes.y / uRes.x)), uRound);
+  float t = uPhase - away * (0.45 + 0.65 * away) * uFlow * uSpread;
+  return texture(uCurve, vec2(t, 0.1)).r;           // the first of five rows
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, p = uv * 2.0 - 1.0;
-  // The landscape bends slowly. Whole turns, so the loop still joins.
+  // Turbulence: each step stirs the result of the last, in finer and finer curls.
+  // Whole turns, so the loop still joins.
   float t = uPhase * TAU;
-  vec2 bend = 0.035 * vec2(sin(p.y * 4.1 + t) + 0.6 * sin(p.y * 9.3 - t), sin(p.x * 3.7 - t) + 0.7 * sin(p.x * 8.1 + t));
-  float broad = heightAt(uBroad, uv + bend);
-  float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
-  // Wide swells that drift up and down through the image
-  float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
-             + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
-  float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
+  vec2 q = p;
+  for (int i = 0; i < 4; i++) {
+    float f = 2.6 * pow(1.75, float(i)), turn = i % 2 == 0 ? t : -t;
+    q += uChurn * 0.42 / f * sin(f * q.yx + vec2(0.0, 1.7) + turn);
+  }
+
+  // The graph is the surface of the liquid. It flows outwards like everything else:
+  // highs lift it, and dips drain it. The slope drags the forms along.
+  float surface = graphAt(q), slope = graphAt(q * 1.03 + 0.001) - graphAt(q * 0.97);
+  vec2 drag = (q - p) * 0.5 - 0.5 * p * clamp(slope, -0.25, 0.25) * uLand;
+  vec2 at = uv + 0.5 * drag;
+  float broad = heightAt(uBroad, uv + 0.5 * (q - p));
+  float form = heightAt(uDark, at) - 0.5 * heightAt(uLight, at);
+  float swell = sin(q.y * 3.4 + 0.9 * sin(q.x * 1.9 + t) + t) + 0.45 * sin(q.y * 1.7 - q.x * 1.3 - t);
+  float height = 0.44 + uLand * (0.4 * surface + 0.24 * uSway * swell) + 0.4 * (broad - 0.45) + 0.28 * form;
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);

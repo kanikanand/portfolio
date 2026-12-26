@@ -53,6 +53,9 @@ const STILL = {
   fine: 0,      // share of cells that are split into smaller ones
   chaos: 0,     // broken symmetry, receptors and accent colour
   allover: 0,   // resists the edge fade
+  melt: 1,      // acid: how far forms run together
+  churn: 0.3,   // acid: turbulence
+  sway: 0.3,    // acid: slow swells that have nothing to do with the graph
 };
 
 // The complexity setting works on the graph: at 0 only its biggest hit is left,
@@ -131,7 +134,7 @@ export const STATES = {
     // One slow build with a broad top, which never drops below baseline
     events: [[0.3, 1, 0.26, 0.45, 0, 0.05, 0.55]],
     shape: swell,
-    motion: { round: 1, rings: 1, flow: 0.55 },
+    motion: { round: 1, rings: 1, flow: 0.55, melt: 2, churn: 0.12, sway: 0.25 },
     layersAt: () => layers(() => 0),
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
@@ -140,7 +143,7 @@ export const STATES = {
     // A sharp spike, then a drop below baseline and a slow way back. A smaller one follows.
     events: [[0.12, 1.25, 0.05, 0.11, 0.42, 0.4, 0.3], [0.64, 0.7, 0.045, 0.09, 0.26, 0.28, 0.22]],
     shape: swell,
-    motion: { round: 1, rings: 1, stack: 0.35, dissolve: 1, flow: 0.55, fine: 0.03, chaos: 0.02 },
+    motion: { round: 1, rings: 1, stack: 0.35, dissolve: 1, flow: 0.55, fine: 0.03, chaos: 0.02, melt: 1.3, churn: 0.3, sway: 0.15 },
     layersAt(t) { return layers((k) => 0.07 * hold(this.events[k % 2], t)); },
     // Regulated's pace, with a surge of spreading as each build comes in
     tempo(t) { return 1 + 1.7 * Math.min(1, Math.max(0, ...this.events.map((e) => pulse(e, this.shape, t))) / 1.25); },
@@ -155,7 +158,7 @@ export const STATES = {
       [0.84, 1.2, 0.025, 0.04, 1, 0.13, 0.08],
     ],
     shape: swell,
-    motion: { stack: 1, pile: 0.25, push: 0.6, flow: 0.7, fine: 0.2, chaos: 0.08, allover: 0.6 },
+    motion: { stack: 1, pile: 0.25, push: 0.6, flow: 0.7, fine: 0.2, chaos: 0.08, allover: 0.6, melt: 0.9, churn: 0.45, sway: 0 },
     layersAt(t) { return layers((k) => 0.4 * hold(this.events[k % 7], t)); },
     // So much moves here that a slower playhead looks as fast as those surges. After four
     // of its big hits it stutters up to Fried's pace, in three quick beats.
@@ -170,7 +173,7 @@ export const STATES = {
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255, 0, 0.05, 0.05]),
     shape: parabola,
-    motion: { stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
+    motion: { stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1, melt: 0.6, churn: 1.3, sway: 0.5 }, intricate: true,
     layersAt(t) { return layers((k) => (k < 5 ? 0.45 : 0.1) + 0.1 * mean(this.events.map((e) => hold(e, t)))); },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
