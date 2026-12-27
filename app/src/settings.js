@@ -8,7 +8,6 @@ export const SLIDERS = {
     acid: ["Acid", 0, 1, 0.01],
     melt: ["Melt", 0, 1, 0.01],
     contours: ["Contours", 0.4, 3, 0.05],
-    land: ["Swell", 0, 2, 0.05],
   },
   Response: {
     distortion: ["Distortion", 0, 1, 0.01],
@@ -51,7 +50,7 @@ export const PALETTES = {
 
 export const DEFAULTS = {
   load: 0, shape: "circle",
-  acid: 1, melt: 0.35, contours: 1, land: 1,
+  acid: 1, melt: 0.35, contours: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, fuse: 0.6, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, bend: 0.5,
   ...PALETTES.Acid,

@@ -334,14 +334,14 @@ uniform sampler2D uImage, uCell;
 uniform float uScale;               // size of the source against the target
 uniform float uReach;               // one standard deviation, as a share of a cell
 uniform vec2 uAxis;
-uniform bool uTight;
+uniform float uTight;               // 1: the shorter side of a cell counts both ways
 uniform float uFixed;               // above 0: the same reach everywhere, in pixels
 uniform vec2 uRes;
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(uImage, 0)) * uScale;
   vec2 cell = texture(uCell, uv).rg * 128.0;
-  if (uTight) cell = vec2(min(cell.x, cell.y));
+  cell = mix(cell, vec2(min(cell.x, cell.y)), uTight);
   vec2 reach = uFixed > 0.0 ? vec2(uFixed) : clamp(cell * uReach, 2.0, 32.0);
   vec2 step_ = uAxis * reach / uRes;
   vec4 sum = vec4(0.0);
@@ -377,7 +377,8 @@ precision highp sampler2D;
 uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
 uniform vec2 uRes;
 uniform sampler2D uCurve;
-uniform float uAcid, uContours, uLand, uPhase;
+uniform sampler2D uFused;            // dark forms, blurred as for fusing
+uniform float uAcid, uContours, uRich, uFuse, uPhase;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 out vec4 outColor;
 
@@ -388,6 +389,14 @@ vec3 ramp(float x) {
   vec3 warm = mix(uInk, 1.0 - uBg, 0.22);          // the odd one out, opposite the background
   vec3 colors[13] = vec3[13](uInk, warm, uInk, uPaper, uAccent, soft, soft, uAccent, uPaper, uBg, uBg, mix(uBg, 1.0 - uBg, 0.6), uBg);
   float stops[13] = float[13](0.0, 0.06, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
+  // The full sequence is for Fried. Before that the liquid goes straight from light
+  // forms, over one thin line, into a single pool. Layers join one at a time.
+  float pool = smoothstep(0.0, 0.33, uRich), more = smoothstep(0.6, 1.0, uRich);
+  colors[1] = mix(uInk, colors[1], more);
+  colors[6] = mix(uBg, colors[6], pool);
+  colors[7] = mix(uBg, colors[7], pool);
+  colors[8] = mix(uBg, colors[8], more);
+  colors[11] = mix(uBg, colors[11], more);
   vec3 c = colors[0];
   for (int i = 1; i < 13; i++) c = mix(c, colors[i], smoothstep(stops[i - 1], stops[i], x));
   return c;
@@ -410,11 +419,16 @@ void main() {
   float t = uPhase * TAU;
   vec2 bend = 0.035 * vec2(sin(p.y * 4.1 + t) + 0.6 * sin(p.y * 9.3 - t), sin(p.x * 3.7 - t) + 0.7 * sin(p.x * 8.1 + t));
   float broad = heightAt(uBroad, uv + bend);
-  float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
-  // Wide swells that drift through the image, in the shape of the graph
+  // In the calmer states fused dark forms count as solid, so they make one even pool
+  float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv)) * smoothstep(0.0, 0.08, uFuse);
+  float dark = heightAt(uDark, uv);
+  dark = mix(max(dark, 0.9 * solid), dark, uRich);
+  float form = dark - mix(0.33, 0.5, uRich) * heightAt(uLight, uv);
+  // Fried only: wide swells that drift through the image, in the shape of the graph
   float along = p.y + 0.26 * sin(p.x * 1.9 + t) + 0.1 * sin(p.x * 5.3 - t);
   float land = 0.75 * texture(uCurve, vec2(uPhase + 0.5 * along, 0.1)).b;
-  float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
+  float height = mix(0.365, 0.42, uRich) + smoothstep(0.6, 1.0, uRich) * 0.24 * land
+               + mix(0.15, 0.5, uRich) * (broad - 0.45) + mix(0.6, 0.3, uRich) * form;
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);

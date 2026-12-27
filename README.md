@@ -21,9 +21,10 @@ forms stay separate. The Fuse darks slider sets how far.
 The pace builds too. Anticipating runs at the pace of Regulated with surges,
 Stacking holds the pace of those surges and stutters up to that of Fried.
 
-On this branch the forms are melted into a height map over slow swells, and the
-height picks a colour, which gives acid contour lines and pools. The Acid slider
-blends it with the plain picture.
+On this branch the forms are melted into a height map and the height picks a colour,
+which gives acid contour lines and pools. The colour layers build up with the
+states: Regulated has one line and one solid pool, and Fried has the full sequence.
+The Acid slider blends it with the plain picture.
 
 Spacing and amplitude are artistic choices, not experimental values.
 
