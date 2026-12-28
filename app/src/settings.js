@@ -5,7 +5,6 @@ export const CANVAS = { width: 1080, height: 1350 };
 // [label, min, max, step]
 export const SLIDERS = {
   Acid: {
-    acid: ["Acid", 0, 1, 0.01],
     melt: ["Melt", 0, 1, 0.01],
     contours: ["Contours", 0.4, 3, 0.05],
     land: ["Swell", 0, 2, 0.05],
@@ -21,43 +20,40 @@ export const SLIDERS = {
     rows: ["Rows", 4, 24, 0.5],
     pinch: ["Pinch", 0, 12, 0.1],
     size: ["Shape size", 0.3, 1, 0.01],
-    fuse: ["Fuse darks", 0, 1, 0.01],
-    shine: ["Shine", 0, 1, 0.01],
     bands: ["Bands", 0.5, 8, 0.1],
     core: ["Core", 0, 0.9, 0.01],
     fade: ["Edge fade", 0, 1, 0.01],
   },
 };
 
-// The order matches uShape in the shader
-export const SHAPES = { circle: "Circle", diamond: "Diamond" };
-
-// Shown with the image
-export const IMAGE_SLIDERS = {
-  bend: ["Shape shift", 0, 1, 0.01],
+// In the order the liquid runs through them, from its surface to its depth
+export const COLORS = {
+  ink: "Backdrop", warm: "Backdrop detail", paper: "Halo", accent: "Outline",
+  soft: "Shallow pool", bg: "Deep pool", spark: "Pool detail",
 };
 
-export const COLORS = { bg: "Background", ink: "Dark shapes", paper: "Light shapes", accent: "Accent" };
+const palette = (ink, warm, paper, accent, soft, bg, spark) => ({ ink, warm, paper, accent, soft, bg, spark });
 
-// "Graph" is added in the interface, from the chosen state's own colours
 export const PALETTES = {
-  Acid: { bg: "#1b9bcb", ink: "#8d8d8b", paper: "#d6d6d6", accent: "#ff3fb4" },
-  Magenta: { bg: "#ff0066", ink: "#000000", paper: "#f0d5ee", accent: "#ffd23f" },
-  Ultramarine: { bg: "#1b2bff", ink: "#05061f", paper: "#ffe9c9", accent: "#ff5a36" },
-  Vermilion: { bg: "#ff3b1f", ink: "#1d0b1e", paper: "#ffd9c0", accent: "#5ce0d2" },
-  Moss: { bg: "#0f4a35", ink: "#04130e", paper: "#d8f26b", accent: "#ff7ab8" },
-  Mono: { bg: "#8c8c8c", ink: "#0a0a0a", paper: "#f7f7f7", accent: "#ffffff" },
+  Lipstick: palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
+  Carnival: palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
+  Candy: palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
+  Meadow: palette("#bde3bc", "#bbbbbb", "#f3e6c6", "#a57c13", "#bbbbbb", "#a5a4ff", "#a57c13"),
+  Cocoa: palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
+  Arcade: palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
+  Diner: palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
+  Garden: palette("#e7b1fc", "#a28ddc", "#f4e6ab", "#eb3872", "#f96846", "#577d44", "#e8af2e"),
 };
 
 export const DEFAULTS = {
-  load: 0, shape: "circle",
-  acid: 1, melt: 0.35, contours: 1, land: 1,
+  load: 0,
+  melt: 0.35, contours: 1, land: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
-  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, fuse: 0.6, shine: 0, bands: 2.2, core: 0.5, fade: 0.35, bend: 0.5,
-  ...PALETTES.Acid,
+  cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 0.35,
+  ...PALETTES.Lipstick,
 };
 
-const ALL_SLIDERS = Object.assign({}, IMAGE_SLIDERS, ...Object.values(SLIDERS));
+const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
 
 // Settings live in the URL hash. Anything missing or invalid falls back to the
 // default for the chosen load.
@@ -73,7 +69,6 @@ export function fromHash(hash) {
   for (const key of Object.keys(COLORS)) {
     if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
-  if (Object.hasOwn(SHAPES, params.get("shape") ?? "")) s.shape = params.get("shape");
   return s;
 }
 
@@ -83,11 +78,16 @@ export function toHash(s) {
 
 const between = (min, max, step) => +(min + Math.round((Math.random() * (max - min)) / step) * step).toFixed(2);
 
-// New grid, same load, colours and response
-export function shuffleGrid(s) {
-  return {
-    ...s,
-    cols: between(3, 9, 0.5), rows: between(5, 15, 0.5), pinch: between(1, 8, 0.1),
-    size: between(0.75, 1, 0.01), bands: between(1.5, 5, 0.1), core: between(0, 0.75, 0.01),
-  };
+// The ranges Shuffle picks from, a little narrower than the sliders
+const SHUFFLE = {
+  melt: [0, 0.7], contours: [0.7, 1.7], land: [0, 1.5],
+  distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5], loop: [24, 72],
+  cols: [3, 9], rows: [5, 15], pinch: [1, 8], size: [0.7, 1], bands: [1.5, 5], core: [0, 0.75], fade: [0, 0.6],
+};
+
+// Everything but the state itself: every slider, and the palette
+export function shuffleAll(s) {
+  const sliders = Object.fromEntries(Object.entries(SHUFFLE).map(([key, [min, max]]) => [key, between(min, max, ALL_SLIDERS[key][3])]));
+  const others = Object.values(PALETTES).filter((colors) => colors.bg !== s.bg);
+  return { ...s, ...sliders, ...others[Math.floor(Math.random() * others.length)] };
 }

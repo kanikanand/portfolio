@@ -11,13 +11,9 @@ affected.
 1. **Regulated:** one slow swell sends out a thick ring, then thinner ones, then calm
 2. **Fried:** every layer runs everywhere, and cells split into receptors
 
-Dark forms fuse with their dark neighbours like drops of liquid, while the light
-forms stay separate. The Fuse darks slider sets how far.
-
-The forms are then melted into a height map, and the height picks a colour, which
-gives acid contour lines and pools. In Regulated that is one outline and one pool over
-a smooth wave of near circles. The layers join on the way to Fried. The Acid slider
-blends it with the plain picture.
+The forms are melted into a height map, and the height picks a colour, which gives
+acid contour lines and pools. In Regulated that is one outline and one pool over a
+smooth wave of near circles. The layers join on the way to Fried.
 
 Spacing and amplitude are artistic choices, not experimental values.
 

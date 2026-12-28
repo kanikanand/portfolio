@@ -1,10 +1,9 @@
-import { ACID, BLUR, FRAG, FUSE, VERT } from "./shaders.js";
-import { CANVAS, SHAPES } from "./settings.js";
+import { ACID, BLUR, FRAG, VERT } from "./shaders.js";
+import { CANVAS, COLORS } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
 
-const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Shine", "Bands", "Core", "Fade", "Bend"];
+const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Bands", "Core", "Fade"];
 const MOTIONS = ["Round", "Rings", "Stack", "Push", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
-const COLORS = ["Bg", "Ink", "Paper", "Accent"];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
@@ -28,7 +27,7 @@ export function videoType() {
 }
 
 // Draws the effect. `getState()` is read every frame and returns
-// { settings, playing, mode }. `onPhase` gets the loop position, 0..1.
+// { settings, playing }. `onPhase` gets the loop position, 0..1.
 export function createRenderer(canvas, getState, onPhase) {
   const gl = canvas.getContext("webgl2");
   if (!gl) throw new Error("WebGL 2 is not available in this browser.");
@@ -41,7 +40,6 @@ export function createRenderer(canvas, getState, onPhase) {
   };
   const program = createProgram(gl, FRAG), loc = locate(program);
   const blur = createProgram(gl, BLUR), blurLoc = locate(blur);
-  const fuse = createProgram(gl, FUSE), fuseLoc = locate(fuse);
   const acid = createProgram(gl, ACID), acidLoc = locate(acid);
   gl.useProgram(program);
 
@@ -60,8 +58,8 @@ export function createRenderer(canvas, getState, onPhase) {
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc("uCurve"), 1);
 
-  // Off-screen images: the picture with its dark forms, the finished picture, and
-  // half-size ones to blur forms in. They use texture unit 2 and up.
+  // Off-screen images: the light and dark forms at full size, and half-size ones to
+  // blur them in. They use texture unit 2 and up.
   // Finer steps than 8 bits, where the browser has them, keep gradients smooth.
   const fine = gl.getExtension("EXT_color_buffer_float") ? gl.RGBA16F : gl.RGBA8;
   function target(w, h, count, format = gl.RGBA8) {
@@ -82,8 +80,7 @@ export function createRenderer(canvas, getState, onPhase) {
     return { framebuffer, textures, w, h };
   }
   const full = target(width, height, 3);
-  const plain = target(width, height, 1);
-  const [half, tight, wide, forms, lights, broad] = Array.from({ length: 6 }, () => target(Math.round(width / 2), Math.round(height / 2), 1, fine));
+  const [half, wide, forms, lights, broad] = Array.from({ length: 5 }, () => target(Math.round(width / 2), Math.round(height / 2), 1, fine));
 
   function draw(to) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.framebuffer ?? null);
@@ -116,47 +113,25 @@ export function createRenderer(canvas, getState, onPhase) {
     draw(to);
   }
 
-  // Joins the dark forms
-  function fuseDarks(amount, to) {
-    soften(full.textures[1], width, tight, { reach: 0.9 * amount });
-    soften(full.textures[1], width, wide, { reach: 0.9 * amount, tight: 0 });
-    gl.useProgram(fuse);
-    gl.uniform1i(fuseLoc("uImage"), 2);
-    gl.uniform1i(fuseLoc("uTightDark"), 3);
-    gl.uniform1i(fuseLoc("uWideDark"), 4);
-    gl.uniform2f(fuseLoc("uRes"), width, height);
-    gl.uniform1f(fuseLoc("uFuse"), amount);
-    bind(2, full.textures[0]);
-    bind(3, tight.textures[0]);
-    bind(4, wide.textures[0]);
-    draw(to);
-  }
-
   // Melts the forms and colours them by height
   function dissolve(settings) {
     const { load } = settings;                      // 0 is regulated, 1 is fried
     const reach = (0.15 + 0.85 * settings.melt) * (1.15 - 0.15 * load);
+    soften(full.textures[1], width, wide, { reach: 0.54, tight: 0 });
     soften(full.textures[1], width, forms, { reach, tight: load });
     soften(full.textures[0], width, lights, { reach, tight: load });
     soften(forms.textures[0], half.w, broad, { fixed: 30 });
     soften(broad.textures[0], half.w, broad, { fixed: 70 });
     gl.useProgram(acid);
-    ["uImage", "uDark", "uLight", "uBroad", "uFused"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
+    ["uDark", "uLight", "uBroad", "uFused"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
     gl.uniform2f(acidLoc("uRes"), width, height);
     gl.uniform1f(acidLoc("uPhase"), phase);
-    gl.uniform1f(acidLoc("uAcid"), settings.acid);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
     gl.uniform1f(acidLoc("uLand"), settings.land);
     gl.uniform1f(acidLoc("uLoad"), load);
-    gl.uniform1f(acidLoc("uFuse"), settings.fuse);
-    for (const name of COLORS) gl.uniform3fv(acidLoc("u" + name), rgb(settings[name.toLowerCase()]));
-    [plain, forms, lights, broad, wide].forEach((image, i) => bind(2 + i, image.textures[0]));
+    for (const key of Object.keys(COLORS)) gl.uniform3fv(acidLoc("u" + key[0].toUpperCase() + key.slice(1)), rgb(settings[key]));
+    [forms, lights, broad, wide].forEach((image, i) => bind(2 + i, image.textures[0]));
     draw(null);
-  }
-
-  function finish(settings) {
-    fuseDarks(settings.fuse, settings.acid > 0 ? plain : null);
-    if (settings.acid > 0) dissolve(settings);
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -181,7 +156,7 @@ export function createRenderer(canvas, getState, onPhase) {
   }
 
   function render() {
-    const { settings, mode } = getState();
+    const { settings } = getState();
     gl.useProgram(program);
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings);
@@ -189,17 +164,15 @@ export function createRenderer(canvas, getState, onPhase) {
     for (const name of MOTIONS) gl.uniform1f(loc("u" + name), motion[name.toLowerCase()]);
     gl.uniform2f(loc("uRes"), width, height);
     gl.uniform2f(loc("uMediaSize"), ...mediaSize);
-    gl.uniform1i(loc("uMode"), media ? mode : 0);
-    gl.uniform1i(loc("uShape"), Object.keys(SHAPES).indexOf(settings.shape));
+    gl.uniform1i(loc("uImage"), media ? 1 : 0);
     gl.uniform1f(loc("uPhase"), phase);
     for (const name of FLOATS) gl.uniform1f(loc("u" + name), settings[name.toLowerCase()]);
-    for (const name of COLORS) gl.uniform3fv(loc("u" + name), rgb(settings[name.toLowerCase()]));
     draw(full);
-    finish(settings);
+    dissolve(settings);
   }
 
-  function changed({ settings, mode }) {
-    const next = { settings, mode, media, phase };
+  function changed({ settings }) {
+    const next = { settings, media, phase };
     const same = Object.keys(next).every((k) => next[k] === drawn[k]);
     drawn = next;
     return !same || media instanceof HTMLVideoElement;
@@ -269,11 +242,11 @@ export function createRenderer(canvas, getState, onPhase) {
       recording?.stop();
       gl.deleteTexture(texture);
       gl.deleteTexture(curve);
-      for (const { framebuffer, textures } of [full, plain, half, tight, wide, forms, lights, broad]) {
+      for (const { framebuffer, textures } of [full, half, wide, forms, lights, broad]) {
         gl.deleteFramebuffer(framebuffer);
         textures.forEach((image) => gl.deleteTexture(image));
       }
-      [program, blur, fuse, acid].forEach((p) => gl.deleteProgram(p));
+      [program, blur, acid].forEach((p) => gl.deleteProgram(p));
     },
   };
 }

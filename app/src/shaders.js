@@ -8,15 +8,13 @@ export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
-uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBend;
-uniform vec3 uBg, uInk, uPaper, uAccent;
+uniform float uCols, uRows, uPinch, uSize, uBands, uCore, uFade;
 uniform float uRound, uRings, uStack, uPush, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
-uniform int uShape;                 // 0 circle, 1 diamond
-uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
+uniform bool uImage;                // an image decides light and dark, not the pattern
 uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
-layout(location = 0) out vec4 outColor;   // the image, and in alpha what fused forms must not cover
-layout(location = 1) out vec4 outDark;    // the dark forms alone, for fusing
+layout(location = 0) out vec4 outLight;   // the light forms
+layout(location = 1) out vec4 outDark;    // the dark forms
 layout(location = 2) out vec4 outCell;    // width and height of the cells here, in units of 128 pixels
 
 const float PI = 3.14159265, TAU = 6.2831853;
@@ -156,15 +154,13 @@ float stir(vec2 pos, float level, float flare) {
   return f / (1.0 + abs(f));
 }
 
-// An image form shows the picture's own light and dark, or its own colour, and
-// nothing else. Colour moves because the forms travel across the picture.
-vec3 mediaColor(vec2 pos, float lodCells, out float light) {
+// Whether the image is light (1) or dark (0) here. Colour moves because the forms
+// travel across the picture.
+float imageLight(vec2 pos, float lodCells) {
   float ratio = (uRes.x / uRes.y) / (uMediaSize.x / uMediaSize.y);
   vec2 uv = vec2(pos.x, -pos.y) * (ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0));   // cover
   vec4 m = textureLod(uMedia, uv * 0.5 + 0.5, log2(max(1.0, uMediaSize.y / lodCells)));
-  light = step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
-  vec3 c = uMode == 2 ? m.rgb : mix(uInk, uPaper, light);
-  return mix(uBg, c, m.a);
+  return step(0.5, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
 }
 
 void main() {
@@ -247,9 +243,9 @@ void main() {
   // The forms of an image travel across the picture, so its colours pass through
   // them. The state also acts on each form itself.
   float stirred = 0.0;
-  if (uMode != 0) {
+  if (uImage) {
     stirred = stir(pos, level, flare);
-    float s = stirred * uBend;
+    float s = stirred * 0.5;
     q.x += 0.75 * s * q.y;                                              // lean
     q /= vec2(1.0 - 0.6 * max(0.0, -s), 1.0 - 0.5 * max(0.0, s));      // go thin, or go short
   }
@@ -268,65 +264,34 @@ void main() {
     sum *= (1.0 - 2.0 * down) * (1.0 - 2.0 * across);
   }
   // Rings have no hard edges: forms shrink where light turns to dark
-  if (uMode == 0) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
+  if (!uImage) radius *= mix(1.0, mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(sum))), uRound);
   float cover = 1.0 - smoothstep(radius - aa, radius + aa, r);
 
-  // Diamonds are measured in pixels, so their edges stay crisp in any cell
-  vec2 box = cellPx / split;
-  float small = min(box.x, box.y);
-  if (uShape > 0) {
-    vec2 at = abs(q) * box, half_ = box * radius;
-    float d = (at.x / half_.x + at.y / half_.y - 1.0) * half_.x * half_.y / length(half_);
-    cover = 1.0 - smoothstep(-0.7, 0.7, d);
-    r = length(at) / small;                         // receptors stay round
-    aa = 0.75 / small;
-  }
-
-  vec3 color;
-  float light, detail = 0.0;                        // detail: marks that stay on top of a dark form
-  if (uMode == 0) {
+  float light, detail = 0.0;                        // detail: marks that stay out of a dark form
+  if (uImage) {
+    light = imageLight(pos, 2.0 * extent.y * split.y);
+  } else {
     light = smoothstep(-0.05, 0.05, sum);
-    color = mix(uInk, uPaper, light);
-    if (hash(dotId + 31.0) < uChaos * 0.09) { color = uAccent; detail = 1.0; }
-
+    if (hash(dotId + 31.0) < uChaos * 0.09) detail = 1.0;
     // Receptors: dots with a ring and a pupil
     if (hash(dotId + 53.0) < uChaos * 0.4 && min(restPx.x / split.x, restPx.y / split.y) > 11.0) {
-      color = mix(mix(uPaper, uInk, light), color, smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
-      color = mix(uAccent, color, smoothstep(radius * 0.3 - aa, radius * 0.3 + aa, r));
       detail = max(detail, 1.0 - smoothstep(radius * 0.66 - aa, radius * 0.66 + aa, r));
     }
-
-    // The calm core dissolves around a dark line
-    float calm = 1.0 - uChaos;
-    float tall = abs(rowY) < uCore ? smoothstep(-0.12, 0.2, abs(pos.x)) : 1.0;
-    float round_ = smoothstep(-0.12, 0.25, length(pos * vec2(1.0, uRes.y / uRes.x)));
-    color = mix(uBg, color, mix(1.0, mix(tall, round_, uRound), calm));
-    if (abs(col + 0.5) < 1.0 && abs(rowY) < uCore * 0.6) color = mix(color, mix(uBg, uInk, 0.65), calm * (1.0 - uRound));
-  } else {
-    color = mediaColor(pos, 2.0 * extent.y * split.y, light);
   }
-
-  // Shine: edges turn away from the light, with a glint on each form
-  vec2 g = abs(q) / radius;
-  float glint = exp(-g.x * g.x * 9.0) * (1.0 - smoothstep(0.25, 0.75, g.y));
-  color = mix(color, uBg, uShine * 0.6 * light * min(1.0, g.x * g.x));
-  color = mix(color, mix(uPaper, vec3(1.0), 0.6), uShine * glint);
 
   // Edge fade closes in from the corners. Fried holds out longer than the rest.
   float amount = max(0.0, uFade - 0.35 * uAllover) / (1.0 - 0.35 * uAllover);
   float away = length(pow(abs(vec2(colX, rowY)), vec2(1.5)));
   float fade = 1.0 - smoothstep(0.0, 0.15, amount) * smoothstep(mix(1.15, 0.2, amount), mix(1.55, 0.95, amount), away);
   float seen = cover * fade, dark = (1.0 - light) * (1.0 - detail);
-  outColor = vec4(mix(uBg, color, seen), cover * (1.0 - dark));
-  outDark = vec4(color, 1.0) * dark * seen;
+  outLight = vec4(cover * (1.0 - dark));
+  outDark = vec4(dark * seen);
   outCell = vec4(uRes * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.0, 1.0);
 }`;
 
-// Fusing: the dark forms are blurred, and wherever enough of that blur gathers the
-// gap is filled. So neighbours grow together and notches between them close, while
-// a form on its own stays as it is. Two blurs are used together:
-// a tight one that joins thin strands, and one that follows the width and height of
-// the cells, so forms join sideways as readily as up and down.
+// Blurs forms by a share of their cell, or by a fixed amount. With uTight at 0 the
+// blur follows the width and height of the cells, so forms join sideways as readily
+// as up and down.
 export const BLUR = `#version 300 es
 precision highp float;
 uniform sampler2D uImage, uCell;
@@ -353,39 +318,23 @@ void main() {
   outColor = sum / total;
 }`;
 
-export const FUSE = `#version 300 es
-precision highp float;
-uniform sampler2D uImage, uTightDark, uWideDark;
-uniform vec2 uRes;
-uniform float uFuse;
-out vec4 outColor;
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec4 image = texture(uImage, uv), dark = texture(uTightDark, uv), wide = texture(uWideDark, uv);
-  if (wide.a > dark.a) dark = wide;
-  float fused = smoothstep(0.4, 0.56, dark.a) * smoothstep(0.0, 0.08, uFuse) * (1.0 - image.a);
-  outColor = vec4(mix(image.rgb, dark.rgb / max(dark.a, 1e-3), fused), 1.0);
-}`;
-
 // Acid: the forms are melted into a height map, a broad landscape is laid under it,
 // and the height picks a colour. Steep edges turn into thin contour lines and flat
 // areas into pools. As the pattern moves, the colours run.
 export const ACID = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
+uniform sampler2D uDark, uLight, uBroad;   // blurred forms
 uniform vec2 uRes;
 uniform sampler2D uFused;            // dark forms, blurred as for fusing
-uniform float uAcid, uContours, uLand, uLoad, uFuse, uPhase;
-uniform vec3 uBg, uInk, uPaper, uAccent;
+uniform float uContours, uLand, uLoad, uPhase;
+uniform vec3 uBg, uInk, uPaper, uAccent, uSoft, uWarm, uSpark;
 out vec4 outColor;
 
 const float TAU = 6.2831853;
 
 vec3 ramp(float x) {
-  vec3 soft = mix(uAccent, uPaper, 0.45);
-  vec3 warm = mix(uInk, 1.0 - uBg, 0.22);          // the odd one out, opposite the background
-  vec3 colors[13] = vec3[13](uInk, warm, uInk, uPaper, uAccent, soft, soft, uAccent, uPaper, uBg, uBg, mix(uBg, 1.0 - uBg, 0.6), uBg);
+  vec3 colors[13] = vec3[13](uInk, uWarm, uInk, uPaper, uAccent, uSoft, uSoft, uAccent, uPaper, uBg, uBg, uSpark, uBg);
   float stops[13] = float[13](0.0, 0.06, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
   // The full sequence is for Fried. Regulated goes from light forms, over one thin
   // line, straight into a single pool, and the layers join on the way.
@@ -424,7 +373,7 @@ void main() {
   float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
 
   // Regulated: one smooth wave runs outwards in near circles, under solid dark forms
-  float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv)) * smoothstep(0.0, 0.08, uFuse);
+  float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv));
   float dark = max(heightAt(uDark, uv), 0.9 * solid);
   float away = length(p * vec2(1.0, uRes.y / uRes.x)) + 0.05 * sin(p.x * 1.7 + p.y * 1.3 + t);
   float calm = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark - 0.12 * heightAt(uLight, uv);
@@ -432,5 +381,5 @@ void main() {
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);
-  outColor = vec4(mix(texture(uImage, uv).rgb, ramp(x), uAcid), 1.0);
+  outColor = vec4(ramp(x), 1.0);
 }`;

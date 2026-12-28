@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
-import { STOPS, colorsAt } from "./states.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, shuffleAll, toHash } from "./settings.js";
+import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
-const FILLS = { 1: "Two tones", 2: "Original colours" };
 
 const sameColors = (a, b) => Object.keys(COLORS).every((k) => a[k] === b[k]);
 
@@ -63,7 +62,6 @@ export default function App() {
   const [settings, setSettings] = useState(() => fromHash(location.hash));
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [media, setMedia] = useState(null);
-  const [mode, setMode] = useState(1);
   const [progress, setProgress] = useState(null);     // 0..1 while recording
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(null);           // a finished file, on phones
@@ -75,7 +73,7 @@ export default function App() {
   const recording = progress !== null;
 
   // The render loop reads this, so changing a control never restarts it
-  useEffect(() => { live.current = { settings, playing: playing && !saved, mode }; });
+  useEffect(() => { live.current = { settings, playing: playing && !saved }; });
 
   useEffect(() => {
     try {
@@ -113,9 +111,8 @@ export default function App() {
 
   const set = (key, value) => setSettings((s) => ({ ...s, [key]: value }));
 
-  // The graph colours follow the load if they are in use
   const setLoad = (load) => setSettings((s) => ({
-    ...s, ...(sameColors(s, colorsAt(s.load)) && colorsAt(load)), load,
+    ...s, load,
   }));
 
   // Clicking a state glides there through everything in between
@@ -186,6 +183,7 @@ export default function App() {
       <aside className="panel">
         <header>
           <h1>Dope</h1>
+          <button onClick={() => setSettings(shuffleAll)} disabled={recording}>Shuffle all</button>
           <button onClick={() => setPlaying(!playing)} disabled={recording}>{playing ? "Pause" : "Play"}</button>
         </header>
 
@@ -206,18 +204,9 @@ export default function App() {
           <Timeline load={settings.load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
-            <h2>Shape</h2>
-            <div className="shapes">
-              {Object.entries(SHAPES).map(([key, label]) => (
-                <button key={key} aria-pressed={settings.shape === key} onClick={() => set("shape", key)}>{label}</button>
-              ))}
-            </div>
-          </section>
-
-          <section>
             <h2>Colours</h2>
             <div className="palettes">
-              {Object.entries({ ...PALETTES, Graph: colorsAt(settings.load) }).map(([name, colors]) => (
+              {Object.entries(PALETTES).map(([name, colors]) => (
                 <button key={name} aria-pressed={sameColors(settings, colors)}
                   onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                   <span className="chip" aria-hidden="true">
@@ -239,14 +228,6 @@ export default function App() {
             {media ? (
               <>
                 <p className="file">{media.name}</p>
-                <div className="segments">
-                  {Object.entries(FILLS).map(([value, label]) => (
-                    <button key={value} aria-pressed={mode === +value} onClick={() => setMode(+value)}>{label}</button>
-                  ))}
-                </div>
-                {Object.entries(IMAGE_SLIDERS).map(([key, spec]) => (
-                  <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
-                ))}
                 <button className="wide" onClick={() => setMedia(null)}>Remove file</button>
               </>
             ) : (
@@ -260,11 +241,10 @@ export default function App() {
           {Object.entries(SLIDERS).map(([group, sliders]) => (
             <section key={group}>
               <h2>{group}</h2>
-              {/* Bands belong to the pattern, so an image has none */}
-              {Object.entries(sliders).filter(([key]) => !(media && key === "bands")).map(([key, spec]) => (
+              {/* Bands and the core belong to the pattern, so an image has none */}
+              {Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core"))).map(([key, spec]) => (
                 <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
               ))}
-              {group === "Grid" && <button className="wide" onClick={() => setSettings(shuffleGrid)}>Shuffle grid</button>}
             </section>
           ))}
         </fieldset>
