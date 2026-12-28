@@ -57,7 +57,7 @@ output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mut
 .heading h2 { margin-right: auto; }
 .icon { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; }
 .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .palettes button { display: grid; gap: 4px; padding: 5px 4px; font-size: 12px; min-width: 0; }
 .chip { display: flex; }
 .chip i { flex: 1; height: 12px; }

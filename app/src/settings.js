@@ -40,11 +40,9 @@ export const PALETTES = {
   Sex: palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
   Rave: palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
   Sugar: palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
-  Workout: palette("#bde3bc", "#bbbbbb", "#f3e6c6", "#a57c13", "#bbbbbb", "#a5a4ff", "#a57c13"),
   Caffeine: palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
   Doomscroll: palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
   Munchies: palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
-  Blooms: palette("#e7b1fc", "#a28ddc", "#f4e6ab", "#eb3872", "#f96846", "#577d44", "#e8af2e"),
 };
 
 // Swaps the two ends of a palette: the backdrop trades places with the pools, and the
