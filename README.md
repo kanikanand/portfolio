@@ -1,8 +1,8 @@
-# Dope
+# Dopamine
 
 A React and WebGL tool that turns two dopamine states into motion.
 The canvas is 1080 × 1350 px. One slider raises the dopamine load from one state
-to the other, blending their graphs and motion in between. On auto it goes there and back once a loop.
+to the other, blending their graphs and motion in between. Stack goes there and back once a loop.
 
 The graph is laid out from the centre to the edges and flows outwards at one
 steady speed. Nothing pulses: highs and lows show in which parts of the grid are

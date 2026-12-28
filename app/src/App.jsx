@@ -168,7 +168,7 @@ export default function App() {
 
   const openFile = (file) => file && attempt(async () => setMedia(await loadMedia(file)));
 
-  const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dope-${fileName(load)}.png`));
+  const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dopamine-${fileName(load)}.png`));
 
   const saveVideo = () => attempt(async () => {
     stopGlide();
@@ -177,7 +177,7 @@ export default function App() {
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
-      deliver(blob, `dope-${settings.auto ? STOPS.map((stop) => stop.name.toLowerCase()).join("-to-") : fileName(load)}.${blob.type.split("/")[1]}`);
+      deliver(blob, `dopamine-${settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
       setProgress(null);
@@ -202,7 +202,7 @@ export default function App() {
 
       <aside className="panel">
         <header>
-          <h1>Dope</h1>
+          <h1>Dopamine</h1>
           <label className="upload" aria-disabled={recording}>
             Image
             <input type="file" accept="image/*,video/*" disabled={recording} aria-label="Upload an image or video"
@@ -225,9 +225,9 @@ export default function App() {
               aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
               <button aria-pressed={!settings.auto && load === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
-              <button aria-pressed={settings.auto} onClick={toggleAuto}
-                title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Auto</button>
               <button aria-pressed={!settings.auto && load === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
+              <button aria-pressed={settings.auto} onClick={toggleAuto}
+                title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Stack</button>
             </div>
           </section>
 
