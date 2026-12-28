@@ -10,7 +10,7 @@ uniform vec2 uRes, uMediaSize;
 uniform float uPhase, uSpeed, uDetail, uDistortion, uSpread;
 uniform float uCols, uRows, uPinch, uSize, uShine, uBands, uCore, uFade, uBend;
 uniform vec3 uBg, uInk, uPaper, uAccent;
-uniform float uRound, uRings, uStack, uPush, uDissolve, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
+uniform float uRound, uRings, uStack, uPush, uPile, uCross, uFlow, uFine, uChaos, uAllover;   // see STILL in states.js
 uniform int uShape;                 // 0 circle, 1 diamond
 uniform int uMode;                  // 0 pattern, 1 media in two tones, 2 media colours
 uniform sampler2D uMedia;
@@ -32,7 +32,7 @@ float hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
 float warp(float x, float n, float w) { return n * (x + uPinch * w * atan(x / w)); }
 float density(float x, float n, float w) { return n * (1.0 + uPinch / (1.0 + x * x / (w * w))); }
 
-// Rows are finest at the centre. Stacking's rows instead start tall there and
+// Rows are finest at the centre. Fried's rows instead start tall there and
 // tighten towards the top and bottom, as its stimuli do.
 vec2 rowAt(float y) {
   vec2 centred = vec2(warp(y, uRows, WY), density(y, uRows, WY));
@@ -62,8 +62,7 @@ float bandsAt(float away, bool first) {
   float other = 0.9 * uPile * max(0.0, first ? two.g : two.r);
   float high = max(0.0, reach);
   reach = min(0.0, reach) + high + other - 2.0 * high * other;
-  float dissolved = 2.0 * smoothstep(0.03, 0.2, away) * (1.0 - smoothstep(0.45, 0.9, away));
-  return reach * mix(1.0, dissolved, uDissolve);
+  return reach;
 }
 
 // The same hits as broad stripes, for Fried. They start thin and widen.
@@ -131,7 +130,7 @@ float layersAt(vec2 pos) {
 float rings(vec2 pos) {
   if (uRings == 0.0) return 0.0;
   float r = length(pos * vec2(1.0, uRes.y / uRes.x));
-  return uRings * (1.0 - smoothstep(0.7, 1.6, r)) * curve(timeAt(r), 0).g;
+  return uRings * (1.0 - smoothstep(0.45, 1.05, r)) * curve(timeAt(r), 0).g;
 }
 
 // Below 0 is dark, above 0 is light. With no layers on this is clean ovals
@@ -334,14 +333,14 @@ uniform sampler2D uImage, uCell;
 uniform float uScale;               // size of the source against the target
 uniform float uReach;               // one standard deviation, as a share of a cell
 uniform vec2 uAxis;
-uniform bool uTight;
+uniform float uTight;               // 1: the shorter side of a cell counts both ways
 uniform float uFixed;               // above 0: the same reach everywhere, in pixels
 uniform vec2 uRes;
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(uImage, 0)) * uScale;
   vec2 cell = texture(uCell, uv).rg * 128.0;
-  if (uTight) cell = vec2(min(cell.x, cell.y));
+  cell = mix(cell, vec2(min(cell.x, cell.y)), uTight);
   vec2 reach = uFixed > 0.0 ? vec2(uFixed) : clamp(cell * uReach, 2.0, 32.0);
   vec2 step_ = uAxis * reach / uRes;
   vec4 sum = vec4(0.0);
@@ -376,7 +375,8 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uImage, uDark, uLight, uBroad;   // the finished image, then blurred forms
 uniform vec2 uRes;
-uniform float uAcid, uContours, uLand, uPhase;
+uniform sampler2D uFused;            // dark forms, blurred as for fusing
+uniform float uAcid, uContours, uLand, uLoad, uFuse, uPhase;
 uniform vec3 uBg, uInk, uPaper, uAccent;
 out vec4 outColor;
 
@@ -387,6 +387,14 @@ vec3 ramp(float x) {
   vec3 warm = mix(uInk, 1.0 - uBg, 0.22);          // the odd one out, opposite the background
   vec3 colors[13] = vec3[13](uInk, warm, uInk, uPaper, uAccent, soft, soft, uAccent, uPaper, uBg, uBg, mix(uBg, 1.0 - uBg, 0.6), uBg);
   float stops[13] = float[13](0.0, 0.06, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
+  // The full sequence is for Fried. Regulated goes from light forms, over one thin
+  // line, straight into a single pool, and the layers join on the way.
+  float pool = smoothstep(0.1, 0.5, uLoad), more = smoothstep(0.5, 1.0, uLoad);
+  colors[1] = mix(uInk, colors[1], more);
+  colors[6] = mix(uBg, colors[6], pool);
+  colors[7] = mix(uBg, colors[7], pool);
+  colors[8] = mix(uBg, colors[8], more);
+  colors[11] = mix(uBg, colors[11], more);
   vec3 c = colors[0];
   for (int i = 1; i < 13; i++) c = mix(c, colors[i], smoothstep(stops[i - 1], stops[i], x));
   return c;
@@ -414,6 +422,13 @@ void main() {
   float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
              + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
   float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
+
+  // Regulated: one smooth wave runs outwards in near circles, under solid dark forms
+  float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv)) * smoothstep(0.0, 0.08, uFuse);
+  float dark = max(heightAt(uDark, uv), 0.9 * solid);
+  float away = length(p * vec2(1.0, uRes.y / uRes.x)) + 0.05 * sin(p.x * 1.7 + p.y * 1.3 + t);
+  float calm = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark - 0.12 * heightAt(uLight, uv);
+  height = mix(calm, height, uLoad);
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);

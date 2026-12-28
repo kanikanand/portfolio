@@ -1,8 +1,5 @@
-// The states of the dopamine load slider. Each leads to the next: regulated
-// dopamine builds anticipation, which leads to stacking and finally to fried
-// receptors. Regulated is a slow rise that settles. Anticipating is a spike that
-// drops below baseline. Stacking repeats that, deeper each time. Fried is traced
-// from the concept chart.
+// The two ends of the dopamine load slider: regulated, one slow rise that settles,
+// and fried, traced from the concept chart. Everything between is a blend of them.
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
 //
@@ -32,7 +29,7 @@ function pulse([peak, amp, rise, fall, dip, dipLength], shape, t) {
 function train([peak, amp, rise, , , , length], t) {
   const u = ((((t - peak + rise * 0.6) % 1) + 1) % 1) / length;
   if (!(u < 1)) return 0;
-  return amp * Math.sin(2 * Math.PI * 3.5 * u ** 2.2) * (1 - smooth(0.3, 1, u));
+  return amp * Math.sin(2 * Math.PI * 2 * u ** 1.7) * (1 - smooth(0.3, 1, u));
 }
 
 // Rises gently with its event and stays on
@@ -44,7 +41,6 @@ const STILL = {
   rings: 0,     // the graph's highs travel as rings that thin out and fade
   stack: 0,     // bands above and below the centre
   push: 0.34,   // how far a band moves the form
-  dissolve: 0,  // bands fade away again on their way out
   pile: 0,      // a second run of bands comes in over the first
   cross: 0,     // vertical bands cut through the horizontal ones
   flow: 0.6,    // how much of the graph fits between the centre and the edge
@@ -71,13 +67,12 @@ const atComplexity = (events, complexity) =>
 
 // Bands along the graph as [place, reach, half-thickness]. Hits land above and
 // below the centre in turn (side 0 and 1), and a bigger hit leaves a thicker,
-// deeper band. An intricate state also gets a thin answer to every hit on the
+// deeper band. There is also a thin answer to every hit on the
 // other side, and slivers between hits.
-function bandsFrom({ events, intricate }, side, complexity) {
+function bandsFrom({ events }, side, complexity) {
   const biggest = Math.max(...events.map(([, amp]) => amp));
   const marks = events.flatMap(([peak, amp], i) => {
     const size = amp / biggest, near = i % 2 === side, next = events[i + 1]?.[0];
-    if (!intricate) return near ? [[peak, size, shown(events, i, complexity)]] : [];
     const sliver = next - peak > 0.045 && (i % 3 !== 1 || near) ? [[(peak + next) / 2, near ? 0.3 : 0.12, smooth(0.5, 1, complexity)]] : [];
     return [[peak, near ? 0.45 + 0.55 * size : 0.4 * size, shown(events, i, complexity)], ...sliver];
   });
@@ -85,22 +80,6 @@ function bandsFrom({ events, intricate }, side, complexity) {
     const before = marks[i - 1]?.[0] ?? -place, after = marks[i + 1]?.[0] ?? 2 - place;
     const room = Math.min(place - before, after - place) / 2;
     return [place, (0.55 + 0.45 * size) * seen, Math.min(0.085, room * (0.55 + 0.7 * size))];
-  });
-}
-
-// Bands for a state whose hits have a full course: a thick band, two or three thin
-// ones after it, and then the dip, where the form closes in. Hits lead above and
-// below the centre in turn, and answer more quietly on the other side.
-function courseFrom({ events }, side, complexity) {
-  return events.flatMap(([peak, amp, , fall, dip, dipLength], i) => {
-    const near = i % 2 === side, seen = shown(events, i, complexity), size = Math.min(1, amp / 1.2) * (near ? 1 : 0.55);
-    const half = 0.016 + 0.03 * size, thin = seen * size * smooth(0.2, 0.7, complexity);
-    return [
-      [peak, (0.45 + 0.55 * size) * seen, half],
-      [peak + half + 0.02, 0.6 * thin, 0.011],
-      [peak + half + 0.042, 0.38 * thin, 0.008],
-      [peak + fall * 0.6 + dipLength * 0.42, -dip * seen * (near ? 1 : 0.7), dipLength * 0.5],
-    ];
   });
 }
 
@@ -121,10 +100,6 @@ const layers = (fn) => Array.from({ length: LAYERS }, (_, k) => fn(k));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 // `layersAt` returns the strength of each layer, 0..1, along the graph.
-// Each state is made out of the one before it. Regulated is rings that settle.
-// Anticipating adds small bands that disturb them and dissolve. In Stacking the
-// bands no longer dissolve and pile up all over. Fried cuts vertical bands through
-// that same pile.
 export const STATES = {
   regulated: {
     number: "01", name: "Regulated", note: "One full swell. It thins out and settles.",
@@ -135,42 +110,12 @@ export const STATES = {
     layersAt: () => layers(() => 0),
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
-  anticipation: {
-    number: "02", name: "Anticipating", ease: 1.3, note: "A sharp spike, then a drop below baseline.",
-    // A sharp spike, then a drop below baseline and a slow way back. A smaller one follows.
-    events: [[0.12, 1.25, 0.05, 0.11, 0.42, 0.4, 0.3], [0.64, 0.7, 0.045, 0.09, 0.26, 0.28, 0.22]],
-    shape: swell,
-    motion: { round: 1, rings: 1, stack: 0.35, dissolve: 1, flow: 0.55, fine: 0.03, chaos: 0.02 },
-    layersAt(t) { return layers((k) => 0.07 * hold(this.events[k % 2], t)); },
-    // Regulated's pace, with a surge of spreading as each build comes in
-    tempo(t) { return 1 + 1.7 * Math.min(1, Math.max(0, ...this.events.map((e) => pulse(e, this.shape, t))) / 1.25); },
-    colors: { bg: "#d0a63c", ink: "#1c1404", paper: "#fff3d1", accent: "#e8502a" },
-  },
-  stacking: {
-    number: "03", name: "Stacking", note: "High after high, and every drop is deeper.",
-    // Highs that come sooner and sooner, each with a deeper drop than Anticipating's
-    events: [
-      [0.07, 1.05, 0.03, 0.05, 0.6, 0.13, 0.1], [0.23, 0.6, 0.03, 0.045, 0.7, 0.12, 0.1], [0.37, 1.15, 0.03, 0.045, 0.8, 0.11, 0.1],
-      [0.5, 0.55, 0.025, 0.04, 0.65, 0.1, 0.09], [0.62, 1, 0.025, 0.04, 0.9, 0.095, 0.09], [0.73, 0.7, 0.025, 0.04, 0.75, 0.09, 0.08],
-      [0.84, 1.2, 0.025, 0.04, 1, 0.13, 0.08],
-    ],
-    shape: swell,
-    motion: { stack: 1, pile: 0.25, push: 0.6, flow: 0.7, fine: 0.2, chaos: 0.08, allover: 0.6 },
-    layersAt(t) { return layers((k) => 0.4 * hold(this.events[k % 7], t)); },
-    // So much moves here that a slower playhead looks as fast as those surges. After four
-    // of its big hits it stutters up to Fried's pace, in three quick beats.
-    tempo(t) {
-      const beats = [0.09, 0.39, 0.64, 0.86].flatMap((at) => [at, at + 0.015, at + 0.03]);
-      return 0.55 + 1.75 * beats.reduce((sum, at) => sum + swell((t - at) / 0.0075), 0);
-    },
-    colors: { bg: "#e8742a", ink: "#1a0b04", paper: "#ffe6cc", accent: "#ffd23f" },
-  },
   fried: {
-    number: "04", name: "Fried", note: "The pile collapses in on itself, in every direction.",
+    number: "02", name: "Fried", note: "The pile collapses in on itself, in every direction.",
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255, 0, 0.05, 0.05]),
     shape: parabola,
-    motion: { stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
+    motion: { stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 },
     layersAt(t) { return layers((k) => (k < 5 ? 0.45 : 0.1) + 0.1 * mean(this.events.map((e) => hold(e, t)))); },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
@@ -181,10 +126,9 @@ export const STOPS = Object.values(STATES);
 const lerp = (a, b, f) => a + (b - a) * f;
 
 // The two stops around a load, and how far it is from the first to the second.
-// `ease` starts a change sooner where it would otherwise all happen at the end.
 function between(load) {
   const i = Math.min(STOPS.length - 2, Math.floor(load));
-  return [STOPS[i], STOPS[i + 1], 1 - (1 - (load - i)) ** (STOPS[i].ease ?? 1)];
+  return [STOPS[i], STOPS[i + 1], load - i];
 }
 
 // Turns one list of marks into another, each mark being [place, size, ...]. Marks
@@ -260,19 +204,6 @@ export function motionAt(load) {
   return m;
 }
 
-// How fast the playhead moves at a point in the loop, where 1 is Regulated and Fried.
-// Only the pace varies, so every moment of the loop looks the same at any speed.
-export function tempoAt(load, t) {
-  const [a, b, f] = between(load);
-  return lerp(a.tempo?.(t) ?? 1, b.tempo?.(t) ?? 1, f);
-}
-
-// How long one loop really takes, in seconds
-export function loopSeconds(load, loop) {
-  const steps = 400;
-  return loop * mean(Array.from({ length: steps }, (_, i) => 1 / tempoAt(load, (i + 0.5) / steps)));
-}
-
 export function colorsAt(load) {
   const [a, b, f] = between(load);
   const channel = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
@@ -283,9 +214,9 @@ export function colorsAt(load) {
 // How far the bands reach along the graph, above or below the centre
 function outlineAt(load, side, complexity) {
   const [a, b, f] = between(load);
-  const of = (stop) => (!stop.motion.stack ? [] : (stop.intricate ? bandsFrom : courseFrom)(stop, side, complexity));
+  const of = (stop) => (stop.motion.stack ? bandsFrom(stop, side, complexity) : []);
   const [x, y] = [of(a), of(b)];
-  // Before Anticipating there are no bands yet. Its own set comes in as a whole.
+  // Regulated has no bands. The whole set grows in with the load.
   const bands = x.length ? morph(x, y, f) : y;
   return (t) => bandAt(bands.filter(([, , half]) => half > 0), t);
 }

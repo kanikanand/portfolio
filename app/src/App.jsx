@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, IMAGE_SLIDERS, PALETTES, SHAPES, SLIDERS, fromHash, shuffleGrid, toHash } from "./settings.js";
-import { STOPS, colorsAt, loopSeconds } from "./states.js";
+import { STOPS, colorsAt } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
@@ -125,7 +125,7 @@ export default function App() {
 
   function glideTo(target) {
     stopGlide();
-    const from = settings.load, length = 2500 * Math.abs(target - from) ** 0.6;
+    const from = settings.load, length = 4000 * Math.abs(target - from) ** 0.6;
     if (!length || matchMedia("(prefers-reduced-motion: reduce)").matches) return setLoad(target);
     let start;
     const step = (now) => {
@@ -273,7 +273,7 @@ export default function App() {
           <button onClick={savePng} disabled={recording}>Save PNG</button>
           {videoType() && (
             <button onClick={saveVideo} disabled={recording}>
-              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${Math.round(loopSeconds(settings.load, settings.loop))}s)`}
+              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${settings.loop}s)`}
             </button>
           )}
           <button onClick={copyLink} disabled={recording}>Copy link</button>
