@@ -15,10 +15,10 @@ export const SLIDERS = {
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
     rows: ["Rows", 4, 24, 0.5],
-    pinch: ["Pinch", 0, 12, 0.1],
+    pinch: ["Density", 0, 12, 0.1],
     size: ["Shape size", 0.3, 1, 0.01],
     bands: ["Bands", 0.5, 8, 0.1],
-    core: ["Core", 0, 0.9, 0.01],
+    core: ["Centre size", 0, 0.9, 0.01],
     fade: ["Edge fade", 0, 1, 0.01],
   },
 };
