@@ -1,5 +1,5 @@
 import { ACID, BLUR, FRAG, VERT } from "./shaders.js";
-import { CANVAS, COLORS } from "./settings.js";
+import { CANVAS, COLORS, loopSeconds } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, driftAt, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Bands", "Core", "Fade"];
@@ -195,7 +195,7 @@ export function createRenderer(canvas, getState, onPhase) {
   function tick(now) {
     const state = getState();
     const { settings, playing } = state;
-    const seconds = (now - last) / 1000, step = playing || recording ? seconds / settings.loop : 0;
+    const seconds = (now - last) / 1000, step = playing || recording ? seconds / loopSeconds(settings) : 0;
     last = now;
     phase = (phase + step) % 1;
     if (step) {

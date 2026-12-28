@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, loopSeconds, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
@@ -55,7 +55,7 @@ function Slider({ id, spec: [label, min, max, step], value, onChange }) {
       <span>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={(e) => onChange(id, +e.target.value)} />
-      <output>{value}{id === "loop" && "s"}</output>
+      <output>{value}{id === "speed" && "×"}</output>
     </label>
   );
 }
@@ -214,6 +214,8 @@ export default function App() {
 
           <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
+          <Slider id="speed" spec={SPEED} value={settings.speed} onChange={set} />
+
           <section>
             <div className="heading">
               <h2>Colours</h2>
@@ -269,7 +271,7 @@ export default function App() {
           <button onClick={savePng} disabled={recording}>Save PNG</button>
           {videoType() && (
             <button onClick={saveVideo} disabled={recording}>
-              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${settings.loop}s)`}
+              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${Math.round(loopSeconds(settings))}s)`}
             </button>
           )}
           <button onClick={copyLink} disabled={recording}>Copy link</button>

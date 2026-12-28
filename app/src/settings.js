@@ -13,7 +13,6 @@ export const SLIDERS = {
     distortion: ["Distortion", 0, 1, 0.01],
     complexity: ["Complexity", 0, 1, 0.01],
     spread: ["Graph spread", 0.4, 2, 0.05],
-    loop: ["Loop length", 10, 90, 1],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
@@ -25,6 +24,11 @@ export const SLIDERS = {
     fade: ["Edge fade", 0, 1, 0.01],
   },
 };
+
+// One loop takes LOOP seconds at speed 1
+export const LOOP = 36;
+export const SPEED = ["Speed", 0.2, 3, 0.05];
+export const loopSeconds = (s) => LOOP / s.speed;
 
 // In the order the liquid runs through them, from its surface to its depth
 export const COLORS = {
@@ -75,13 +79,13 @@ export function shuffleShades(s) {
 export const DEFAULTS = {
   load: 0, auto: true,                // auto: the load drifts to fried and back by itself
   melt: 0.35, contours: 1, land: 1,
-  distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
+  distortion: 0.9, complexity: 0.8, spread: 1, speed: 1,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 0.35,
   invert: false,
   ...PALETTES["First kiss"],
 };
 
-const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
+const ALL_SLIDERS = Object.assign({ speed: SPEED }, ...Object.values(SLIDERS));
 
 // Settings live in the URL hash. Anything missing or invalid falls back to the
 // default for the chosen load.
@@ -99,6 +103,9 @@ export function fromHash(hash) {
     if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
   s.invert = params.get("invert") === "true";
+  // Links from before the speed slider have the length of a loop instead
+  const loop = parseFloat(params.get("loop"));
+  if (loop > 0) s.speed = Math.min(SPEED[2], Math.max(SPEED[1], +(LOOP / loop).toFixed(2)));
   return s;
 }
 
@@ -111,7 +118,7 @@ const between = (min, max, step) => +(min + Math.round((Math.random() * (max - m
 // The ranges Shuffle picks from, a little narrower than the sliders
 const SHUFFLE = {
   melt: [0, 0.7], contours: [0.7, 1.7], land: [0, 1.5],
-  distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5], loop: [24, 72],
+  distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5], speed: [0.5, 1.5],
   cols: [3, 9], rows: [5, 15], pinch: [1, 8], size: [0.7, 1], bands: [1.5, 5], core: [0, 0.75], fade: [0, 0.6],
 };
 
