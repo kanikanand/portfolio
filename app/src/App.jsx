@@ -49,6 +49,15 @@ function loadMedia(file) {
   });
 }
 
+// `pressed` is for buttons that switch something on and off
+function IconButton({ name, pressed, onClick, children }) {
+  return (
+    <button className="icon" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
+      <svg viewBox="0 0 16 16" aria-hidden="true">{children}</svg>
+    </button>
+  );
+}
+
 function Slider({ id, spec: [label, min, max, step], value, onChange }) {
   return (
     <label className="slider">
@@ -66,6 +75,7 @@ export default function App() {
   const [media, setMedia] = useState(null);
   const [progress, setProgress] = useState(null);     // 0..1 while recording
   const [message, setMessage] = useState("");
+  const [showCodes, setShowCodes] = useState(false);
   const [saved, setSaved] = useState(null);           // a finished file, on phones
 
   const [drift, setDrift] = useState(0);              // the load on screen while it drifts
@@ -193,76 +203,90 @@ export default function App() {
       <aside className="panel">
         <header>
           <h1>Dope</h1>
-          <button onClick={() => setSettings(shuffleAll)} disabled={recording}>Shuffle all</button>
-          <button onClick={() => setPlaying(!playing)} disabled={recording}>{playing ? "Pause" : "Play"}</button>
+          <label className="upload" aria-disabled={recording}>
+            Image
+            <input type="file" accept="image/*,video/*" disabled={recording} aria-label="Upload an image or video"
+              onChange={(e) => { openFile(e.target.files[0]); e.target.value = ""; }} />
+          </label>
+          <button onClick={() => setSettings(shuffleAll)} disabled={recording}>Shuffle</button>
+          <button className="play" onClick={() => setPlaying(!playing)} disabled={recording}>{playing ? "Pause" : "Play"}</button>
         </header>
 
         <fieldset disabled={recording}>
+          {media && (
+            <div className="file">
+              <span>{media.name}</span>
+              <button onClick={() => setMedia(null)}>Remove</button>
+            </div>
+          )}
+
           <section className="load">
-            <h2><label htmlFor="load">Dopamine load</label></h2>
-            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={load}
+            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={load} aria-label="Dopamine load"
               aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
-              {STOPS.map((stop, i) => (
-                <button key={stop.name} aria-pressed={!settings.auto && load === i}
-                  onClick={() => glideTo(i)}><span>{stop.number}</span> {stop.name}</button>
-              ))}
+              <button aria-pressed={!settings.auto && load === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
+              <button aria-pressed={settings.auto} onClick={toggleAuto}
+                title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Auto</button>
+              <button aria-pressed={!settings.auto && load === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
             </div>
-            <button className="wide" aria-pressed={settings.auto} onClick={toggleAuto}>Move between both</button>
-            <p>{settings.auto ? `Drifts from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop.` : describeLoad(load)}</p>
           </section>
 
-          <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
-
-          <Slider id="speed" spec={SPEED} value={settings.speed} onChange={set} />
+          <section className="time">
+            <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+            <Slider id="speed" spec={SPEED} value={settings.speed} onChange={set} />
+          </section>
 
           <section>
             <div className="heading">
               <h2>Colours</h2>
-              <button onClick={() => setSettings(shuffleShades)}>Shuffle shades</button>
+              <IconButton name="Shuffle shades" onClick={() => setSettings(shuffleShades)}>
+                <path d="M2 4.5h2.5l6 7H14M2 11.5h2.5l1.8-2.1M8.7 6.6l1.8-2.1H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2" />
+              </IconButton>
+              <IconButton name="Invert colours" pressed={settings.invert}
+                onClick={() => setSettings((s) => ({ ...s, ...inverted(s), invert: !s.invert }))}>
+                <circle cx="8" cy="8" r="5.8" /><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor" />
+              </IconButton>
+              <IconButton name="Hex codes" pressed={showCodes} onClick={() => setShowCodes(!showCodes)}>
+                <path d="M6.5 2.5l-1.5 11M11 2.5l-1.5 11M3 5.8h10.5M2.5 10.2H13" />
+              </IconButton>
             </div>
             <div className="palettes">
-              {Object.entries(PALETTES).map(([name, plain]) => [name, settings.invert ? inverted(plain) : plain]).map(([name, colors]) => [name, colors, sameColors(settings, colors)]).map(([name, colors, active]) => (
-                <button key={name} aria-pressed={active}
-                  onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
-                  <span className="chip" aria-hidden="true">
-                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: (active ? settings : colors)[c] }} />)}
-                  </span>
-                  {name}
-                </button>
-              ))}
+              {Object.entries(PALETTES).map(([name, plain]) => {
+                const colors = settings.invert ? inverted(plain) : plain, active = sameColors(settings, colors);
+                return (
+                  <button key={name} aria-pressed={active} onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
+                    <span className="chip" aria-hidden="true">
+                      {Object.keys(COLORS).map((c) => <i key={c} style={{ background: (active ? settings : colors)[c] }} />)}
+                    </span>
+                    {name}
+                  </button>
+                );
+              })}
             </div>
-            <button className="wide" aria-pressed={settings.invert}
-              onClick={() => setSettings((s) => ({ ...s, ...inverted(s), invert: !s.invert }))}>Invert colours</button>
-            <div className="colors">
+            <div className="swatches">
               {Object.entries(COLORS).map(([key, label]) => (
-                <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />
+                <input key={key} type="color" aria-label={label} title={label} value={settings[key]}
+                  onChange={(e) => set(key, e.target.value)} />
               ))}
             </div>
-          </section>
-
-          <section>
-            <h2>Your image or video</h2>
-            {media ? (
-              <>
-                <p className="file">{media.name}</p>
-                <button className="wide" onClick={() => setMedia(null)}>Remove file</button>
-              </>
-            ) : (
-              <label className="upload">
-                Choose or drop a file
-                <input type="file" accept="image/*,video/*" onChange={(e) => openFile(e.target.files[0])} />
-              </label>
+            {showCodes && (
+              <div className="codes">
+                {Object.entries(COLORS).map(([key, label]) => (
+                  <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />
+                ))}
+              </div>
             )}
           </section>
 
           {Object.entries(SLIDERS).map(([group, sliders]) => (
             <section key={group}>
               <h2>{group}</h2>
-              {/* Bands and the core belong to the pattern, so an image has none */}
-              {Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core"))).map(([key, spec]) => (
-                <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
-              ))}
+              <div className="sliders">
+                {/* Bands and the core belong to the pattern, so an image has none */}
+                {Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core"))).map(([key, spec]) => (
+                  <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
+                ))}
+              </div>
             </section>
           ))}
         </fieldset>
@@ -271,7 +295,7 @@ export default function App() {
           <button onClick={savePng} disabled={recording}>Save PNG</button>
           {videoType() && (
             <button onClick={saveVideo} disabled={recording}>
-              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video (${Math.round(loopSeconds(settings))}s)`}
+              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video ${Math.round(loopSeconds(settings))}s`}
             </button>
           )}
           <button onClick={copyLink} disabled={recording}>Copy link</button>

@@ -12,7 +12,7 @@ export const SLIDERS = {
   Response: {
     distortion: ["Distortion", 0, 1, 0.01],
     complexity: ["Complexity", 0, 1, 0.01],
-    spread: ["Graph spread", 0.4, 2, 0.05],
+    spread: ["Spread", 0.4, 2, 0.05],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
