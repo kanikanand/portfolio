@@ -238,9 +238,9 @@ export default function App() {
               aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
               <button aria-pressed={!settings.auto && load === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
-              <button aria-pressed={!settings.auto && load === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
               <button aria-pressed={settings.auto} onClick={toggleAuto}
                 title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Stack</button>
+              <button aria-pressed={!settings.auto && load === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
             </div>
           </section>
 
