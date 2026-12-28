@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, inverted, shuffleAll, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
 
-const sameColors = (a, b) => Object.keys(COLORS).every((k) => a[k] === b[k]);
+// Whether two sets hold the same colours, wherever they are used
+const colorsOf = (c) => [...new Set(Object.keys(COLORS).map((k) => c[k]))].sort().join();
+const sameColors = (a, b) => colorsOf(a) === colorsOf(b);
 
 function describeLoad(load) {
   if (Number.isInteger(load)) return STOPS[load].note;
@@ -213,13 +215,16 @@ export default function App() {
           <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
-            <h2>Colours</h2>
+            <div className="heading">
+              <h2>Colours</h2>
+              <button onClick={() => setSettings(shuffleShades)}>Shuffle shades</button>
+            </div>
             <div className="palettes">
-              {Object.entries(PALETTES).map(([name, plain]) => [name, settings.invert ? inverted(plain) : plain]).map(([name, colors]) => (
-                <button key={name} aria-pressed={sameColors(settings, colors)}
+              {Object.entries(PALETTES).map(([name, plain]) => [name, settings.invert ? inverted(plain) : plain]).map(([name, colors]) => [name, colors, sameColors(settings, colors)]).map(([name, colors, active]) => (
+                <button key={name} aria-pressed={active}
                   onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                   <span className="chip" aria-hidden="true">
-                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: colors[c] }} />)}
+                    {Object.keys(COLORS).map((c) => <i key={c} style={{ background: (active ? settings : colors)[c] }} />)}
                   </span>
                   {name}
                 </button>

@@ -49,6 +49,29 @@ export const PALETTES = {
 // outline stays. Doing it twice brings the original back.
 export const inverted = (c) => ({ ink: c.bg, warm: c.spark, paper: c.soft, accent: c.accent, soft: c.paper, bg: c.ink, spark: c.warm });
 
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a, b) => Math.hypot(...channels(a).map((v, i) => v - channels(b)[i]));
+
+// Regions that touch, and so need different colours for forms to stay visible
+const TOUCHING = [["ink", "bg"], ["ink", "accent"], ["accent", "bg"], ["paper", "accent"], ["soft", "accent"], ["ink", "soft"]];
+
+// Deals the colours in use out to other regions. All of them stay in use. Of a few
+// random deals it takes the one whose touching regions differ most clearly, up to a
+// point, so the result still varies.
+export function shuffleShades(s) {
+  const keys = Object.keys(COLORS), shades = [...new Set(keys.map((k) => s[k]))];
+  const mix = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  let best = null, most = -1;
+  for (let i = 0; i < 40; i++) {
+    const extra = Array.from({ length: keys.length - shades.length }, () => shades[Math.floor(Math.random() * shades.length)]);
+    const dealt = Object.fromEntries(mix([...shades, ...extra]).map((v, k) => [keys[k], v]));
+    if (dealt.ink === s.ink && dealt.bg === s.bg) continue;
+    const clear = Math.min(90, ...TOUCHING.map(([a, b]) => apart(dealt[a], dealt[b])));
+    if (clear > most) [best, most] = [dealt, clear];
+  }
+  return { ...s, ...best };
+}
+
 export const DEFAULTS = {
   load: 0, auto: true,                // auto: the load drifts to fried and back by itself
   melt: 0.35, contours: 1, land: 1,
