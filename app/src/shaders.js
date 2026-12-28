@@ -18,6 +18,7 @@ layout(location = 1) out vec4 outDark;    // the dark forms
 layout(location = 2) out vec4 outCell;    // width and height of the cells here, in units of 128 pixels
 
 const float PI = 3.14159265, TAU = 6.2831853;
+const vec2 SHEET = vec2(1080.0, 1350.0);   // sizes count in these pixels, however large it is drawn
 const float WX = 0.18, WY = 0.3;    // width of the pinched zone on each axis
 const int LAYERS = 12, BENDS = 6;   // all layers shape the colour, the first six bend columns
 
@@ -219,13 +220,12 @@ void main() {
   vec2 found = columnCentre(target, abs(p.x), extent.x);   // where the column sits, and its density
   float colX = found.x;
   vec2 cells = vec2(found.y, rowAt(rowY).y);   // density at the centre
-  vec2 cellPx = uRes * 0.5 / cells;
 
   // Some cells split into smaller ones, where there is room for them. That goes by
   // the size of the cell at rest, so nothing pops while the columns move.
   float restX = colX;
   for (int i = 0; i < 5; i++) restX = clamp(restX - (warp(restX, uCols, WX) - target) / density(restX, uCols, WX), 0.0, 1.8);
-  vec2 restPx = uRes * 0.5 / vec2(density(restX, uCols, WX), cells.y);
+  vec2 restPx = SHEET * 0.5 / vec2(density(restX, uCols, WX), cells.y);
   vec2 id = vec2(col, row);
   float pick = hash(id + 7.0);
   vec2 split = vec2(1.0);
@@ -286,7 +286,7 @@ void main() {
   float seen = cover * fade, dark = (1.0 - light) * (1.0 - detail);
   outLight = vec4(cover * (1.0 - dark));
   outDark = vec4(dark * seen);
-  outCell = vec4(uRes * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.0, 1.0);
+  outCell = vec4(SHEET * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.0, 1.0);
 }`;
 
 // Blurs forms by a share of their cell, or by a fixed amount. With uTight at 0 the

@@ -1,3 +1,4 @@
+import { FPS, movieScales, writeMovie } from "./movie.js";
 import { ACID, BLUR, FRAG, VERT } from "./shaders.js";
 import { CANVAS, COLORS, loopSeconds } from "./settings.js";
 import { CURVE_ROWS, CURVE_SAMPLES, curveData, driftAt, motionAt } from "./states.js";
@@ -33,9 +34,7 @@ const LONGEST = 200;                  // seconds in a recording, a little over t
 export function createRenderer(canvas, getState, onPhase) {
   const gl = canvas.getContext("webgl2");
   if (!gl) throw new Error("WebGL 2 is not available in this browser.");
-  const { width, height } = CANVAS;
-  canvas.width = width;
-  canvas.height = height;
+  let { width, height } = CANVAS;
   const locate = (program) => {
     const uniforms = {};
     return (name) => (uniforms[name] ??= gl.getUniformLocation(program, name));
@@ -81,8 +80,26 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.activeTexture(gl.TEXTURE0);
     return { framebuffer, textures, w, h };
   }
-  const full = target(width, height, 3);
-  const [half, wide, forms, lights, broad] = Array.from({ length: 5 }, () => target(Math.round(width / 2), Math.round(height / 2), 1, fine));
+  let full, half, wide, forms, lights, broad, targets = [];
+
+  function freeTargets() {
+    for (const { framebuffer, textures } of targets) {
+      gl.deleteFramebuffer(framebuffer);
+      textures.forEach((image) => gl.deleteTexture(image));
+    }
+    targets = [];
+  }
+
+  // Everything is measured in canvas pixels, so a larger scale only adds detail
+  function resize(scale) {
+    freeTargets();
+    canvas.width = width = CANVAS.width * scale;
+    canvas.height = height = CANVAS.height * scale;
+    full = target(width, height, 3);
+    [half, wide, forms, lights, broad] = Array.from({ length: 5 }, () => target(width / 2, height / 2, 1, fine));
+    targets = [full, half, wide, forms, lights, broad];
+  }
+  resize(1);
 
   function draw(to) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.framebuffer ?? null);
@@ -101,7 +118,7 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1i(blurLoc("uImage"), 2);
     gl.uniform1i(blurLoc("uCell"), 3);
     bind(3, full.textures[2]);
-    gl.uniform2f(blurLoc("uRes"), width, height);
+    gl.uniform2f(blurLoc("uRes"), CANVAS.width, CANVAS.height);
     gl.uniform1f(blurLoc("uReach"), reach);
     gl.uniform1f(blurLoc("uFixed"), fixed);
     gl.uniform1f(blurLoc("uTight"), tightness);
@@ -149,7 +166,7 @@ export function createRenderer(canvas, getState, onPhase) {
 
   let media = null, mediaSize = [1, 1];
   let phase = 0.35, last = performance.now(), frame = 0;
-  let recording = null;
+  let recording = null, saving = null;
   let loadNow = null, gap = 0;        // the load on screen, and how far it still is from the drift
   let drawn = {};                     // what the last frame showed
 
@@ -171,8 +188,7 @@ export function createRenderer(canvas, getState, onPhase) {
     return { ...settings, load: loadNow };
   }
 
-  function render() {
-    const settings = current(0);
+  function render(settings = current(0)) {
     gl.useProgram(program);
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings);
@@ -194,7 +210,88 @@ export function createRenderer(canvas, getState, onPhase) {
     return !same || media instanceof HTMLVideoElement;
   }
 
+  // How things are right now, to draw again later
+  const snapshot = () => ({
+    at: recording.seconds, phase, media, mediaSize, settings: current(0), jumped: recording.jumped,
+    mediaTime: media instanceof HTMLVideoElement ? media.currentTime : 0,
+  });
+
+  // The recorded moment at a time in seconds. Between two of them the movement is filled in.
+  function momentAt(log, time, from) {
+    let i = from;
+    while (i < log.length - 1 && log[i + 1].at <= time) i++;
+    const a = log[i], b = log[i + 1];
+    if (!b) return [a, i];
+    const f = (time - a.at) / (b.at - a.at), moved = (b.phase - a.phase + 1) % 1, turned = b.settings.load - a.settings.load;
+    const load = a.settings.load + (Math.abs(turned) < 0.25 ? turned * f : 0);
+    return [{
+      ...a, settings: { ...a.settings, load },
+      phase: moved < 0.25 && !b.jumped ? (a.phase + moved * f) % 1 : a.phase,
+      mediaTime: b.mediaTime > a.mediaTime ? a.mediaTime + (b.mediaTime - a.mediaTime) * f : a.mediaTime,
+    }, i];
+  }
+
+  // One loop from a moment on, spread evenly over the frames, so its ends meet exactly
+  function loopMoment(start, share) {
+    const at = (start.phase + share) % 1, { settings } = start;
+    return {
+      ...start, phase: at, settings: { ...settings, load: settings.auto ? driftAt(at) : settings.load },
+      mediaTime: start.mediaTime + share * loopSeconds(settings),
+    };
+  }
+
+  function showVideoAt(video, time) {
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); video.removeEventListener("seeked", done); resolve(); };
+      const timer = setTimeout(done, 1000);
+      video.addEventListener("seeked", done);
+      video.currentTime = time % (video.duration || 1);
+    });
+  }
+
+  async function drawMoment(moment) {
+    phase = moment.phase;
+    if (moment.media instanceof HTMLVideoElement) await showVideoAt(moment.media, moment.mediaTime);
+    else if (moment.media && moment.media !== media) upload(moment.media);
+    ({ media, mediaSize } = moment);
+    render(moment.settings);
+  }
+
+  // Draws a recording again, frame by frame, at the sharpest size that works
+  async function redraw({ log, seconds, open }, scales, onSaving) {
+    const before = { phase, media, mediaSize }, resume = media instanceof HTMLVideoElement && !media.paused;
+    const total = Math.max(1, Math.round((open ? seconds : loopSeconds(log[0].settings)) * FPS));
+    saving = { cancelled: false };
+    media?.pause?.();
+    try {
+      for (const [i, { scale, config }] of scales.entries()) {
+        try {
+          resize(scale);
+          let place = 0;
+          const drawFrame = (n) => {
+            if (!open) return drawMoment(loopMoment(log[0], n / total));
+            const [moment, found] = momentAt(log, n / FPS, place);
+            place = found;
+            return drawMoment(moment);
+          };
+          return await writeMovie(canvas, config, total, drawFrame, onSaving, () => saving.cancelled);
+        } catch (e) {
+          if (i === scales.length - 1) throw new Error("The video could not be saved.");
+        }
+      }
+    } finally {
+      ({ phase, media, mediaSize } = before);
+      if (media && !(media instanceof HTMLVideoElement)) upload(media);
+      if (resume) media.play().catch(() => {});
+      resize(1);
+      saving = null;
+      drawn = {};
+      last = performance.now();
+    }
+  }
+
   function tick(now) {
+    if (saving) { frame = requestAnimationFrame(tick); return; }
     const state = getState();
     const { settings, playing } = state;
     const seconds = (now - last) / 1000, step = playing ? seconds / loopSeconds(settings) : 0;
@@ -205,11 +302,13 @@ export function createRenderer(canvas, getState, onPhase) {
       onPhase(phase, loadNow);
     }
 
-    // A recording needs every frame, even when nothing moves
-    if (changed(state) || recording) render();
+    // The simple recorder needs every frame, even when nothing moves
+    if (changed(state) || (recording && !recording.log)) render();
     if (recording) {
       recording.loops += step;
       recording.seconds += seconds;
+      if (recording.log) recording.log.push(snapshot());
+      recording.jumped = false;
       recording.onSecond(Math.floor(recording.seconds));
       if ((recording.loops >= 1 && !recording.open) || recording.seconds >= LONGEST) recording.stop();
     }
@@ -219,8 +318,27 @@ export function createRenderer(canvas, getState, onPhase) {
   onPhase(phase, loadNow);
   frame = requestAnimationFrame(tick);
 
+  // For browsers that can't write a movie themselves: films the canvas as it plays
+  function recordScreen(start) {
+    return new Promise((resolve, reject) => {
+      const mimeType = videoType();
+      const stream = canvas.captureStream(60);
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 20_000_000 });
+      const chunks = [];
+      const finish = () => {
+        recording = null;
+        stream.getTracks().forEach((t) => t.stop());
+      };
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => { finish(); resolve(new Blob(chunks, { type: mimeType.split(";")[0] })); };
+      recorder.onerror = () => { finish(); reject(new Error("The video could not be recorded.")); };
+      recorder.start(1000);
+      recording = { ...start, stop: () => { if (recorder.state === "recording") recorder.stop(); } };
+    });
+  }
+
   return {
-    seek(t) { phase = t; gap = 0; current(0); onPhase(t, loadNow); },
+    seek(t) { phase = t; gap = 0; if (recording) recording.jumped = true; current(0); onPhase(t, loadNow); },
 
     // An <img> or <video> that has finished loading, or null for the pattern
     setMedia(source) {
@@ -237,42 +355,34 @@ export function createRenderer(canvas, getState, onPhase) {
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The image could not be saved."))), "image/png"));
     },
 
-    // Records the canvas live, so whatever changes meanwhile is in the video. Left
-    // alone it stops after exactly one loop. After keepRecording() it goes on until
-    // stopRecording(). `onSecond` gets the length so far.
-    record(onSecond) {
-      return new Promise((resolve, reject) => {
-        const mimeType = videoType();
-        const stream = canvas.captureStream(60);
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: matchMedia("(pointer: coarse)").matches ? 12_000_000 : 20_000_000 });
-        const chunks = [];
-        const finish = () => {
-          recording = null;
-          stream.getTracks().forEach((t) => t.stop());
-        };
-        recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-        recorder.onstop = () => { finish(); resolve(new Blob(chunks, { type: mimeType.split(";")[0] })); };
-        recorder.onerror = () => { finish(); reject(new Error("The video could not be recorded.")); };
-        recorder.start(1000);
-        recording = {
-          onSecond, loops: 0, seconds: 0, open: false,
-          stop: () => { if (recorder.state === "recording") recorder.stop(); },
-        };
+    // Records live, so whatever changes meanwhile is in the video. Left alone it stops
+    // after exactly one loop. After keepRecording() it goes on until stopRecording().
+    // Only what happens is noted down while it runs. The frames are drawn afterwards,
+    // large and without hurry. `onSecond` gets the length so far, `onSaving` the
+    // progress of that drawing, 0..1. Resolves to null if it was cancelled.
+    async record(onSecond, onSaving) {
+      const scales = await movieScales(CANVAS);
+      const start = { onSecond, loops: 0, seconds: 0, open: false, jumped: false };
+      if (!scales.length) return recordScreen(start);
+      const done = await new Promise((resolve) => {
+        recording = { ...start, log: [], stop: () => { const r = recording; recording = null; resolve(r); } };
+        recording.log.push(snapshot());
       });
+      onSaving(0);
+      return redraw(done, scales, onSaving);
     },
 
+    cancelSaving() { if (saving) saving.cancelled = true; },
     keepRecording() { if (recording) recording.open = true; },
     stopRecording() { recording?.stop(); },
 
     destroy() {
       cancelAnimationFrame(frame);
       recording?.stop();
+      if (saving) saving.cancelled = true;
       gl.deleteTexture(texture);
       gl.deleteTexture(curve);
-      for (const { framebuffer, textures } of [full, half, wide, forms, lights, broad]) {
-        gl.deleteFramebuffer(framebuffer);
-        textures.forEach((image) => gl.deleteTexture(image));
-      }
+      freeTargets();
       [program, blur, acid].forEach((p) => gl.deleteProgram(p));
     },
   };

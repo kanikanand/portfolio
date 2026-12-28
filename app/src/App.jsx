@@ -74,6 +74,7 @@ export default function App() {
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [media, setMedia] = useState(null);
   const [elapsed, setElapsed] = useState(null);       // seconds so far while recording
+  const [saving, setSaving] = useState(null);         // 0..1 while the video is drawn
   const [openEnded, setOpenEnded] = useState(false);  // whether that goes on past one loop
   const [message, setMessage] = useState("");
   const [showCodes, setShowCodes] = useState(false);
@@ -86,7 +87,7 @@ export default function App() {
   const renderer = useRef(null);
   const live = useRef(null);
   const playhead = useRef(null);
-  const recording = elapsed !== null;
+  const recording = elapsed !== null, busy = saving !== null;
 
   // The render loop reads this, so changing a control never restarts it
   useEffect(() => { live.current = { settings, playing: playing && !saved }; });
@@ -188,12 +189,13 @@ export default function App() {
     setOpenEnded(false);
     setElapsed(0);
     try {
-      const blob = await renderer.current.record(setElapsed);
-      deliver(blob, `dopamine-${recorded.current.live ? "live" : settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
+      const blob = await renderer.current.record(setElapsed, (share) => { setElapsed(null); setSaving(Math.floor(share * 100) / 100); });
+      if (blob) deliver(blob, `dopamine-${recorded.current.live ? "live" : settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
       recorded.current = null;
       setElapsed(null);
+      setSaving(null);
     }
   });
 
@@ -206,7 +208,7 @@ export default function App() {
   return (
     <div className="app">
       <main className="stage" onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); }}>
+        onDrop={(e) => { e.preventDefault(); if (!busy) openFile(e.dataTransfer.files[0]); }}>
         <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve of a dopamine state"
           style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
@@ -218,14 +220,14 @@ export default function App() {
           <h1>Dopamine</h1>
           <label className="upload">
             Image
-            <input type="file" accept="image/*,video/*" aria-label="Upload an image or video"
+            <input type="file" accept="image/*,video/*" disabled={busy} aria-label="Upload an image or video"
               onChange={(e) => { openFile(e.target.files[0]); e.target.value = ""; }} />
           </label>
-          <button onClick={() => setSettings(shuffleAll)}>Shuffle</button>
-          <button className="play" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>
+          <button onClick={() => setSettings(shuffleAll)} disabled={busy}>Shuffle</button>
+          <button className="play" onClick={() => setPlaying(!playing)} disabled={busy}>{playing ? "Pause" : "Play"}</button>
         </header>
 
-        <fieldset>
+        <fieldset disabled={busy}>
           {media && (
             <div className="file">
               <span>{media.name}</span>
@@ -305,15 +307,15 @@ export default function App() {
         </fieldset>
 
         <footer>
-          <button onClick={savePng} disabled={recording}>Save PNG</button>
-          {videoType() && (
+          <button onClick={savePng} disabled={recording || busy}>Save PNG</button>
+          {(videoType() || typeof VideoEncoder !== "undefined") && (
             <button className={recording ? "recording" : undefined}
-              onClick={recording ? () => renderer.current.stopRecording() : saveVideo}>
-              {recording ? `Stop ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}` : "Save video"}
+              onClick={busy ? () => renderer.current.cancelSaving() : recording ? () => renderer.current.stopRecording() : saveVideo}>
+              {busy ? `Cancel ${Math.round(saving * 100)}%` : recording ? `Stop ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}` : "Save video"}
             </button>
           )}
           <button onClick={copyLink}>Copy link</button>
-          <p role="status">{recording
+          <p role="status">{busy ? "Drawing every frame in high resolution. Keep this tab open and in front." : recording
             ? openEnded ? "Recording live. Press Stop when you're done." : "Recording live. Stops after one loop, unless you change something."
             : message}</p>
         </footer>

@@ -17,6 +17,7 @@ smooth wave of near circles. The layers join on the way to Fried.
 
 Save video records the canvas live, changes included, until you press Stop. Left alone
 it stops after exactly one loop.
+Every frame is then drawn again at 2160 × 2700, 60 a second, so nothing is dropped.
 
 Spacing and amplitude are artistic choices, not experimental values.
 
