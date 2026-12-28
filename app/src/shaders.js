@@ -333,19 +333,26 @@ out vec4 outColor;
 
 const float TAU = 6.2831853;
 
-vec3 ramp(float x) {
-  vec3 colors[13] = vec3[13](uInk, uWarm, uInk, uPaper, uAccent, uSoft, uSoft, uAccent, uPaper, uBg, uBg, uSpark, uBg);
-  float stops[13] = float[13](0.0, 0.06, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
-  // The full sequence is for Fried. Regulated goes from light forms, over one thin
-  // line, straight into a single pool, and the layers join on the way.
-  float pool = smoothstep(0.1, 0.5, uLoad), more = smoothstep(0.5, 1.0, uLoad);
-  colors[1] = mix(uInk, colors[1], more);
-  colors[6] = mix(uBg, colors[6], pool);
-  colors[7] = mix(uBg, colors[7], pool);
-  colors[8] = mix(uBg, colors[8], more);
-  colors[11] = mix(uBg, colors[11], more);
+vec3 ramp(float x, float load) {
+  // Heights at which each colour is reached. Fried shows the full sequence. Regulated
+  // goes from light forms, over one thin line, into a single pool: the other layers
+  // lie out of reach, below 0 and above 1, or squeezed together at the pool's edge.
+  // On the way they slide into place, so layers arrive as moving contours, and no
+  // area ever fades from one colour to another.
+  float calm[14] = float[14](-0.4, -0.3, -0.2, 0.13, 0.27, 0.36, 0.42, 0.42, 0.46, 0.51, 0.56, 1.05, 1.15, 1.25);
+  float full[14] = float[14](0.0, 0.06, 0.13, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
+  vec3 colors[14] = vec3[14](uInk, uWarm, uInk, uInk, uPaper, uAccent, uSoft, uSoft, uAccent, uPaper, uBg, uBg, uSpark, uBg);
+  // While they are squeezed together, the pool's second line and halo stay hidden
+  float apart = smoothstep(0.0, 0.2, load);
+  colors[8] = mix(mix(uSoft, uBg, 0.2), colors[8], apart);
+  colors[9] = mix(mix(uSoft, uBg, 0.7), colors[9], apart);
   vec3 c = colors[0];
-  for (int i = 1; i < 13; i++) c = mix(c, colors[i], smoothstep(stops[i - 1], stops[i], x));
+  float from = mix(calm[0], full[0], load);
+  for (int i = 1; i < 14; i++) {
+    float to = mix(calm[i], full[i], load);
+    c = mix(c, colors[i], smoothstep(from, max(to, from + 1e-4), x));
+    from = to;
+  }
   return c;
 }
 
@@ -377,9 +384,14 @@ void main() {
   float dark = max(heightAt(uDark, uv), 0.9 * solid);
   float away = length(p * vec2(1.0, uRes.y / uRes.x)) + 0.05 * sin(p.x * 1.7 + p.y * 1.3 + t);
   float calm = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark - 0.12 * heightAt(uLight, uv);
-  height = mix(calm, height, uLoad);
+
+  // The change starts in the middle and spreads outwards with a wavy front, so even
+  // where the liquid is flat it crosses as moving lines, not all at once
+  float reach = 0.62 * away + 0.1 * sin(atan(p.y, p.x) * 3.0 + away * 4.0 - t) * smoothstep(0.0, 0.5, away) + 0.04 * sin(p.y * 9.0 + t);
+  float load = smoothstep(0.0, 1.0, clamp(uLoad * 1.7 - 0.7 * clamp(reach, 0.0, 1.0), 0.0, 1.0));
+  height = mix(calm, height, load);
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);
-  outColor = vec4(ramp(x), 1.0);
+  outColor = vec4(ramp(x, load), 1.0);
 }`;
