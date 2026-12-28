@@ -118,11 +118,11 @@ const between = (min, max, step) => +(min + Math.round((Math.random() * (max - m
 // The ranges Shuffle picks from, a little narrower than the sliders
 const SHUFFLE = {
   melt: [0, 0.7], contours: [0.7, 1.7], land: [0, 1.5],
-  distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5], speed: [0.5, 1.5],
+  distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5],
   cols: [3, 9], rows: [5, 15], pinch: [1, 8], size: [0.7, 1], bands: [1.5, 5], core: [0, 0.75], fade: [0, 0.6],
 };
 
-// Every slider. The state and the colours stay as they are.
+// Every slider but the speed. The state and the colours stay as they are too.
 export function shuffleAll(s) {
   const sliders = Object.fromEntries(Object.entries(SHUFFLE).map(([key, [min, max]]) => [key, between(min, max, ALL_SLIDERS[key][3])]));
   return { ...s, ...sliders };
