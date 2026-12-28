@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, shuffleAll, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, fromHash, inverted, shuffleAll, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
@@ -215,7 +215,7 @@ export default function App() {
           <section>
             <h2>Colours</h2>
             <div className="palettes">
-              {Object.entries(PALETTES).map(([name, colors]) => (
+              {Object.entries(PALETTES).map(([name, plain]) => [name, settings.invert ? inverted(plain) : plain]).map(([name, colors]) => (
                 <button key={name} aria-pressed={sameColors(settings, colors)}
                   onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                   <span className="chip" aria-hidden="true">
@@ -225,6 +225,8 @@ export default function App() {
                 </button>
               ))}
             </div>
+            <button className="wide" aria-pressed={settings.invert}
+              onClick={() => setSettings((s) => ({ ...s, ...inverted(s), invert: !s.invert }))}>Invert colours</button>
             <div className="colors">
               {Object.entries(COLORS).map(([key, label]) => (
                 <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />

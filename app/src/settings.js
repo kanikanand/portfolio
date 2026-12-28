@@ -35,22 +35,27 @@ export const COLORS = {
 const palette = (ink, warm, paper, accent, soft, bg, spark) => ({ ink, warm, paper, accent, soft, bg, spark });
 
 export const PALETTES = {
-  Lipstick: palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
-  Carnival: palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
-  Candy: palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
-  Meadow: palette("#bde3bc", "#bbbbbb", "#f3e6c6", "#a57c13", "#bbbbbb", "#a5a4ff", "#a57c13"),
-  Cocoa: palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
-  Arcade: palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
-  Diner: palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
-  Garden: palette("#e7b1fc", "#a28ddc", "#f4e6ab", "#eb3872", "#f96846", "#577d44", "#e8af2e"),
+  "First kiss": palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
+  "Dance floor": palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
+  "Sugar rush": palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
+  "Morning walk": palette("#bde3bc", "#bbbbbb", "#f3e6c6", "#a57c13", "#bbbbbb", "#a5a4ff", "#a57c13"),
+  "First coffee": palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
+  "High score": palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
+  "Midnight snack": palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
+  "Fresh flowers": palette("#e7b1fc", "#a28ddc", "#f4e6ab", "#eb3872", "#f96846", "#577d44", "#e8af2e"),
 };
+
+// Swaps the two ends of a palette: the backdrop trades places with the pools, and the
+// outline stays. Doing it twice brings the original back.
+export const inverted = (c) => ({ ink: c.bg, warm: c.spark, paper: c.soft, accent: c.accent, soft: c.paper, bg: c.ink, spark: c.warm });
 
 export const DEFAULTS = {
   load: 0, auto: true,                // auto: the load drifts to fried and back by itself
   melt: 0.35, contours: 1, land: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 0.35,
-  ...PALETTES.Lipstick,
+  invert: false,
+  ...PALETTES["First kiss"],
 };
 
 const ALL_SLIDERS = Object.assign({}, ...Object.values(SLIDERS));
@@ -70,6 +75,7 @@ export function fromHash(hash) {
   for (const key of Object.keys(COLORS)) {
     if (/^[0-9a-f]{6}$/i.test(params.get(key) ?? "")) s[key] = "#" + params.get(key).toLowerCase();
   }
+  s.invert = params.get("invert") === "true";
   return s;
 }
 
