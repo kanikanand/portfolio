@@ -3,7 +3,7 @@ import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
-import SaveSheet from "./SaveSheet.jsx";
+import SaveSheet, { OPEN_ELSEWHERE, viewerBlocksFiles } from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
 
@@ -180,7 +180,13 @@ export default function App() {
     if (recording && start && (settings !== start.settings || media !== start.media || !playing)) goOn();
   }, [recording, settings, media, playing]);
 
+  const warned = useRef(false);
   const saveVideo = () => attempt(async () => {
+    // Better said before the recording than after it. A second press records anyway.
+    if (onPhone && !warned.current && viewerBlocksFiles()) {
+      warned.current = true;
+      throw new Error(`${OPEN_ELSEWHERE} Press again to record anyway.`);
+    }
     stopGlide();
     // Keeps a phone from going to sleep halfway. Not every browser has it.
     const awake = await navigator.wakeLock?.request("screen").catch(() => null);

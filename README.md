@@ -31,6 +31,9 @@ npm install
 npm run dev
 ```
 
+To use it on a phone, run `npm run phone` and open the Network address it prints on a
+phone on the same Wi-Fi. The browser warns about the certificate once.
+
 Then `npm run build` regenerates `index.html` and `dist/`.
 
 - `app/src/states.js` holds the two graphs and their motion

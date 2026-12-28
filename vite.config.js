@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import basicSsl from "@vitejs/plugin-basic-ssl";
 
 // Puts the script and styles inside index.html, so the page also works when
 // opened straight from disk, where browsers refuse to load module files.
@@ -20,9 +21,11 @@ const singleFile = {
   },
 };
 
-export default defineConfig({
+// "npm run phone" serves over https on the local network, since phones only offer
+// their save sheet there. The certificate is home-made, so the browser warns once.
+export default defineConfig(({ mode }) => ({
   root: "app",
   base: "./",
   build: { outDir: "../dist", emptyOutDir: true },
-  plugins: [react(), singleFile],
-});
+  plugins: [react(), singleFile, mode === "phone" && basicSsl()],
+}));
