@@ -53,7 +53,6 @@ const STILL = {
   fine: 0,      // share of cells that are split into smaller ones
   chaos: 0,     // broken symmetry, receptors and accent colour
   allover: 0,   // resists the edge fade
-  rich: 0,      // acid: how many colour layers show, and how finely the dots do
 };
 
 // The complexity setting works on the graph: at 0 only its biggest hit is left,
@@ -141,7 +140,7 @@ export const STATES = {
     // A sharp spike, then a drop below baseline and a slow way back. A smaller one follows.
     events: [[0.12, 1.25, 0.05, 0.11, 0.42, 0.4, 0.3], [0.64, 0.7, 0.045, 0.09, 0.26, 0.28, 0.22]],
     shape: swell,
-    motion: { rich: 0.33, round: 1, rings: 1, stack: 0.35, dissolve: 1, flow: 0.55, fine: 0.03, chaos: 0.02 },
+    motion: { round: 1, rings: 1, stack: 0.35, dissolve: 1, flow: 0.55, fine: 0.03, chaos: 0.02 },
     layersAt(t) { return layers((k) => 0.07 * hold(this.events[k % 2], t)); },
     // Regulated's pace, with a surge of spreading as each build comes in
     tempo(t) { return 1 + 1.7 * Math.min(1, Math.max(0, ...this.events.map((e) => pulse(e, this.shape, t))) / 1.25); },
@@ -156,7 +155,7 @@ export const STATES = {
       [0.84, 1.2, 0.025, 0.04, 1, 0.13, 0.08],
     ],
     shape: swell,
-    motion: { rich: 0.6, stack: 1, pile: 0.25, push: 0.6, flow: 0.7, fine: 0.2, chaos: 0.08, allover: 0.6 },
+    motion: { stack: 1, pile: 0.25, push: 0.6, flow: 0.7, fine: 0.2, chaos: 0.08, allover: 0.6 },
     layersAt(t) { return layers((k) => 0.4 * hold(this.events[k % 7], t)); },
     // So much moves here that a slower playhead looks as fast as those surges. After four
     // of its big hits it stutters up to Fried's pace, in three quick beats.
@@ -171,7 +170,7 @@ export const STATES = {
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255, 0, 0.05, 0.05]),
     shape: parabola,
-    motion: { rich: 1, stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
+    motion: { stack: 1, pile: 0.6, push: 0.4408, cross: 1, flow: 0.6, speed: 2, fine: 0.45, chaos: 0.7, allover: 1 }, intricate: true,
     layersAt(t) { return layers((k) => (k < 5 ? 0.45 : 0.1) + 0.1 * mean(this.events.map((e) => hold(e, t)))); },
     colors: { bg: "#9a918c", ink: "#1b1b1b", paper: "#f1ece6", accent: "#e8742a" },
   },
@@ -300,41 +299,18 @@ export function timeline(load, complexity) {
   return [graph, busy];
 }
 
-// The graph as one soft wave, for the acid effect: smoothed, centred on 0 and
-// brought to about the same strength in every state. It stays gentler where highs
-// crowd together, so it never competes with the bands.
-function waveAt(load, complexity) {
-  const graph = graphAt(load, complexity), steps = 256, reach = 33;
-  const raw = Array.from({ length: steps }, (_, i) => graph(i / steps));
-  const soft = raw.map((_, i) => {
-    let sum = 0, total = 0;
-    for (let k = -reach; k <= reach; k++) {
-      const w = Math.exp(-0.5 * (k / 11) ** 2);
-      sum += w * raw[(i + k + steps) % steps];
-      total += w;
-    }
-    return sum / total;
-  });
-  const middle = mean(soft), spread = Math.sqrt(mean(soft.map((v) => (v - middle) ** 2)));
-  const gain = Math.min(6, 1 / (spread || 1));
-  return (t) => {
-    const x = t * steps, i = Math.floor(x) % steps;
-    return (lerp(soft[i], soft[(i + 1) % steps], x % 1) - middle) * gain;
-  };
-}
-
 export const CURVE_SAMPLES = 1024;
 export const CURVE_ROWS = 2 + LAYERS / 4;
 
-// Lookup texture for the shader. Row 0 is [graph, rings, wave, 0], the next rows hold the
+// Lookup texture for the shader. Row 0 is [graph, rings, 0, 0], the next rows hold the
 // layer strengths, four to a pixel, and the last is [bands above, bands below, 0, 0].
 export function curveData(load, complexity) {
   const data = new Float32Array(CURVE_SAMPLES * CURVE_ROWS * 4);
-  const graph = graphAt(load, complexity), rings = trainAt(load, complexity), gain = layerGain(complexity), wave = waveAt(load, complexity);
+  const graph = graphAt(load, complexity), rings = trainAt(load, complexity), gain = layerGain(complexity);
   const [above, below] = [0, 1].map((side) => outlineAt(load, side, complexity));
   for (let i = 0; i < CURVE_SAMPLES; i++) {
     const t = (i + 0.5) / CURVE_SAMPLES;
-    [graph(t), rings(t), wave(t), 0, ...layersAt(load, t).map((w) => w * gain), above(t), below(t)].forEach((value, n) => {
+    [graph(t), rings(t), 0, 0, ...layersAt(load, t).map((w) => w * gain), above(t), below(t)].forEach((value, n) => {
       data[(Math.floor(n / 4) * CURVE_SAMPLES + i) * 4 + (n % 4)] = value;
     });
   }

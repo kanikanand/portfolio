@@ -97,7 +97,7 @@ export function createRenderer(canvas, getState, onPhase) {
   }
 
   // Blurs one image into a half-size one. `from` is the size of the source.
-  function soften(image, from, to, { reach = 0, tight: tightness = 1, fixed = 0 }) {
+  function soften(image, from, to, { reach = 0, tight: isTight = true, fixed = 0 }) {
     gl.useProgram(blur);
     gl.uniform1i(blurLoc("uImage"), 2);
     gl.uniform1i(blurLoc("uCell"), 3);
@@ -105,7 +105,7 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform2f(blurLoc("uRes"), width, height);
     gl.uniform1f(blurLoc("uReach"), reach);
     gl.uniform1f(blurLoc("uFixed"), fixed);
-    gl.uniform1f(blurLoc("uTight"), tightness);
+    gl.uniform1i(blurLoc("uTight"), isTight ? 1 : 0);
     bind(2, image);
     gl.uniform1f(blurLoc("uScale"), from / half.w);
     gl.uniform2f(blurLoc("uAxis"), 1, 0);
@@ -119,7 +119,7 @@ export function createRenderer(canvas, getState, onPhase) {
   // Joins the dark forms
   function fuseDarks(amount, to) {
     soften(full.textures[1], width, tight, { reach: 0.9 * amount });
-    soften(full.textures[1], width, wide, { reach: 0.9 * amount, tight: 0 });
+    soften(full.textures[1], width, wide, { reach: 0.9 * amount, tight: false });
     gl.useProgram(fuse);
     gl.uniform1i(fuseLoc("uImage"), 2);
     gl.uniform1i(fuseLoc("uTightDark"), 3);
@@ -134,23 +134,20 @@ export function createRenderer(canvas, getState, onPhase) {
 
   // Melts the forms and colours them by height
   function dissolve(settings) {
-    const { rich } = motionAt(settings.load);
-    const reach = (0.15 + 0.85 * settings.melt) * (1 + 0.15 * (1 - rich));   // calmer states run together a little more
-    soften(full.textures[1], width, forms, { reach, tight: rich });
-    soften(full.textures[0], width, lights, { reach, tight: rich });
+    const reach = 0.15 + 0.85 * settings.melt;
+    soften(full.textures[1], width, forms, { reach });
+    soften(full.textures[0], width, lights, { reach });
     soften(forms.textures[0], half.w, broad, { fixed: 30 });
     soften(broad.textures[0], half.w, broad, { fixed: 70 });
     gl.useProgram(acid);
-    ["uImage", "uDark", "uLight", "uBroad", "uFused"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
+    ["uImage", "uDark", "uLight", "uBroad"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
     gl.uniform2f(acidLoc("uRes"), width, height);
     gl.uniform1f(acidLoc("uPhase"), phase);
     gl.uniform1f(acidLoc("uAcid"), settings.acid);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
-    gl.uniform1f(acidLoc("uRich"), rich);
-    gl.uniform1f(acidLoc("uFuse"), settings.fuse);
-    gl.uniform1i(acidLoc("uCurve"), 1);
+    gl.uniform1f(acidLoc("uLand"), settings.land);
     for (const name of COLORS) gl.uniform3fv(acidLoc("u" + name), rgb(settings[name.toLowerCase()]));
-    [plain, forms, lights, broad, wide].forEach((image, i) => bind(2 + i, image.textures[0]));
+    [plain, forms, lights, broad].forEach((image, i) => bind(2 + i, image.textures[0]));
     draw(null);
   }
 
