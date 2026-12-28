@@ -85,9 +85,8 @@ const SHUFFLE = {
   cols: [3, 9], rows: [5, 15], pinch: [1, 8], size: [0.7, 1], bands: [1.5, 5], core: [0, 0.75], fade: [0, 0.6],
 };
 
-// Everything but the state itself: every slider, and the palette
+// Every slider. The state and the colours stay as they are.
 export function shuffleAll(s) {
   const sliders = Object.fromEntries(Object.entries(SHUFFLE).map(([key, [min, max]]) => [key, between(min, max, ALL_SLIDERS[key][3])]));
-  const others = Object.values(PALETTES).filter((colors) => colors.bg !== s.bg);
-  return { ...s, ...sliders, ...others[Math.floor(Math.random() * others.length)] };
+  return { ...s, ...sliders };
 }
