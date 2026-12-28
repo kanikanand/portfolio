@@ -26,6 +26,8 @@ export function videoType() {
   return ["video/mp4;codecs=avc1.640028", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
+const LONGEST = 200;                  // seconds in a recording, a little over the slowest loop
+
 // Draws the effect. `getState()` is read every frame and returns
 // { settings, playing }. `onPhase` gets the loop position, 0..1, and the load.
 export function createRenderer(canvas, getState, onPhase) {
@@ -195,7 +197,7 @@ export function createRenderer(canvas, getState, onPhase) {
   function tick(now) {
     const state = getState();
     const { settings, playing } = state;
-    const seconds = (now - last) / 1000, step = playing || recording ? seconds / loopSeconds(settings) : 0;
+    const seconds = (now - last) / 1000, step = playing ? seconds / loopSeconds(settings) : 0;
     last = now;
     phase = (phase + step) % 1;
     if (step) {
@@ -203,11 +205,13 @@ export function createRenderer(canvas, getState, onPhase) {
       onPhase(phase, loadNow);
     }
 
-    if (changed(state)) render();
+    // A recording needs every frame, even when nothing moves
+    if (changed(state) || recording) render();
     if (recording) {
-      recording.progress += step;
-      recording.onProgress(Math.min(1, recording.progress));
-      if (recording.progress >= 1) recording.stop();
+      recording.loops += step;
+      recording.seconds += seconds;
+      recording.onSecond(Math.floor(recording.seconds));
+      if ((recording.loops >= 1 && !recording.open) || recording.seconds >= LONGEST) recording.stop();
     }
     frame = requestAnimationFrame(tick);
   }
@@ -233,8 +237,10 @@ export function createRenderer(canvas, getState, onPhase) {
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The image could not be saved."))), "image/png"));
     },
 
-    // Records exactly one loop, in real time
-    record(onProgress) {
+    // Records the canvas live, so whatever changes meanwhile is in the video. Left
+    // alone it stops after exactly one loop. After keepRecording() it goes on until
+    // stopRecording(). `onSecond` gets the length so far.
+    record(onSecond) {
       return new Promise((resolve, reject) => {
         const mimeType = videoType();
         const stream = canvas.captureStream(60);
@@ -247,13 +253,16 @@ export function createRenderer(canvas, getState, onPhase) {
         recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
         recorder.onstop = () => { finish(); resolve(new Blob(chunks, { type: mimeType.split(";")[0] })); };
         recorder.onerror = () => { finish(); reject(new Error("The video could not be recorded.")); };
-        recorder.start();
+        recorder.start(1000);
         recording = {
-          onProgress, progress: 0,
+          onSecond, loops: 0, seconds: 0, open: false,
           stop: () => { if (recorder.state === "recording") recorder.stop(); },
         };
       });
     },
+
+    keepRecording() { if (recording) recording.open = true; },
+    stopRecording() { recording?.stop(); },
 
     destroy() {
       cancelAnimationFrame(frame);

@@ -15,6 +15,9 @@ The forms are melted into a height map, and the height picks a colour, which giv
 acid contour lines and pools. In Hit that is one outline and one pool over a
 smooth wave of near circles. The layers join on the way to Fried.
 
+Save video records the canvas live, changes included, until you press Stop. Left alone
+it stops after exactly one loop.
+
 Spacing and amplitude are artistic choices, not experimental values.
 
 Open `index.html` in a browser to use it. That file is generated, so don't edit

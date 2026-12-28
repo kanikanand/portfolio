@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, loopSeconds, shuffleAll, shuffleShades, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import SaveSheet from "./SaveSheet.jsx";
@@ -73,7 +73,8 @@ export default function App() {
   const [settings, setSettings] = useState(() => fromHash(location.hash));
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [media, setMedia] = useState(null);
-  const [progress, setProgress] = useState(null);     // 0..1 while recording
+  const [elapsed, setElapsed] = useState(null);       // seconds so far while recording
+  const [openEnded, setOpenEnded] = useState(false);  // whether that goes on past one loop
   const [message, setMessage] = useState("");
   const [showCodes, setShowCodes] = useState(false);
   const [saved, setSaved] = useState(null);           // a finished file, on phones
@@ -85,7 +86,7 @@ export default function App() {
   const renderer = useRef(null);
   const live = useRef(null);
   const playhead = useRef(null);
-  const recording = progress !== null;
+  const recording = elapsed !== null;
 
   // The render loop reads this, so changing a control never restarts it
   useEffect(() => { live.current = { settings, playing: playing && !saved }; });
@@ -170,17 +171,29 @@ export default function App() {
 
   const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dopamine-${fileName(load)}.png`));
 
+  // Changing anything while it records turns one loop into an open-ended recording
+  const recorded = useRef(null);                      // how things were at the start
+  const goOn = () => { setOpenEnded(true); if (recorded.current) recorded.current.live = true; renderer.current?.keepRecording(); };
+  useEffect(() => {
+    const start = recorded.current;
+    if (recording && start && (settings !== start.settings || media !== start.media || !playing)) goOn();
+  }, [recording, settings, media, playing]);
+
   const saveVideo = () => attempt(async () => {
     stopGlide();
     // Keeps a phone from going to sleep halfway. Not every browser has it.
     const awake = await navigator.wakeLock?.request("screen").catch(() => null);
-    setProgress(0);
+    recorded.current = { settings, media };
+    setPlaying(true);
+    setOpenEnded(false);
+    setElapsed(0);
     try {
-      const blob = await renderer.current.record(setProgress);
-      deliver(blob, `dopamine-${settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
+      const blob = await renderer.current.record(setElapsed);
+      deliver(blob, `dopamine-${recorded.current.live ? "live" : settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
-      setProgress(null);
+      recorded.current = null;
+      setElapsed(null);
     }
   });
 
@@ -193,7 +206,7 @@ export default function App() {
   return (
     <div className="app">
       <main className="stage" onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); if (!recording) openFile(e.dataTransfer.files[0]); }}>
+        onDrop={(e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); }}>
         <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve of a dopamine state"
           style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
@@ -203,16 +216,16 @@ export default function App() {
       <aside className="panel">
         <header>
           <h1>Dopamine</h1>
-          <label className="upload" aria-disabled={recording}>
+          <label className="upload">
             Image
-            <input type="file" accept="image/*,video/*" disabled={recording} aria-label="Upload an image or video"
+            <input type="file" accept="image/*,video/*" aria-label="Upload an image or video"
               onChange={(e) => { openFile(e.target.files[0]); e.target.value = ""; }} />
           </label>
-          <button onClick={() => setSettings(shuffleAll)} disabled={recording}>Shuffle</button>
-          <button className="play" onClick={() => setPlaying(!playing)} disabled={recording}>{playing ? "Pause" : "Play"}</button>
+          <button onClick={() => setSettings(shuffleAll)}>Shuffle</button>
+          <button className="play" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>
         </header>
 
-        <fieldset disabled={recording}>
+        <fieldset>
           {media && (
             <div className="file">
               <span>{media.name}</span>
@@ -232,7 +245,7 @@ export default function App() {
           </section>
 
           <section className="time">
-            <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+            <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => { renderer.current?.seek(t); if (recording) goOn(); }} />
             <Slider id="speed" spec={SPEED} value={settings.speed} onChange={set} />
           </section>
 
@@ -294,12 +307,15 @@ export default function App() {
         <footer>
           <button onClick={savePng} disabled={recording}>Save PNG</button>
           {videoType() && (
-            <button onClick={saveVideo} disabled={recording}>
-              {recording ? `Recording ${Math.round(progress * 100)}%` : `Save video ${Math.round(loopSeconds(settings))}s`}
+            <button className={recording ? "recording" : undefined}
+              onClick={recording ? () => renderer.current.stopRecording() : saveVideo}>
+              {recording ? `Stop ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}` : "Save video"}
             </button>
           )}
-          <button onClick={copyLink} disabled={recording}>Copy link</button>
-          <p role="status">{recording ? "Keep this tab open and in front." : message}</p>
+          <button onClick={copyLink}>Copy link</button>
+          <p role="status">{recording
+            ? openEnded ? "Recording live. Press Stop when you're done." : "Recording live. Stops after one loop, unless you change something."
+            : message}</p>
         </footer>
       </aside>
     </div>
