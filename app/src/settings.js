@@ -5,12 +5,12 @@ export const CANVAS = { width: 1080, height: 1350 };
 // [label, min, max, step]
 export const SLIDERS = {
   Effect: {
-    distortion: ["Intensity", 0, 1, 0.01],      // how far highs push the forms
-    complexity: ["Complexity", 0, 1, 0.01],     // how many of the graph's highs count
-    spread: ["Spread", 0.4, 2, 0.05],           // how much of the graph fits on the canvas
-    melt: ["Melt", 0, 1, 0.01],                 // how far forms run together
-    contours: ["Layers", 0.4, 3, 0.05],         // how many colour bands the liquid has
-    land: ["Waves", 0, 2, 0.05],                // how strong the slow waves under it are
+    distortion: ["Rush", 0, 1, 0.01],      // how far highs push the forms
+    complexity: ["Triggers", 0, 1, 0.01],     // how many of the graph's highs count
+    spread: ["Frequency", 0.4, 2, 0.05],           // how much of the graph fits on the canvas
+    melt: ["Flood", 0, 1, 0.01],                 // how far forms run together
+    contours: ["Receptors", 0.4, 3, 0.05],         // how many colour bands the liquid has
+    land: ["Baseline", 0, 2, 0.05],                // how strong the slow waves under it are
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
