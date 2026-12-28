@@ -102,7 +102,7 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 // `layersAt` returns the strength of each layer, 0..1, along the graph.
 export const STATES = {
   regulated: {
-    number: "01", name: "Regulated", note: "Highs and lows, with room to settle in between.",
+    number: "01", name: "Hit", note: "Highs and lows, with room to settle in between.",
     // Highs of different heights, spaced out in time. Each is followed by a gentle low
     // and then calm.
     events: [

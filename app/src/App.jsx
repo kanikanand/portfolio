@@ -167,7 +167,7 @@ export default function App() {
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
-      deliver(blob, `dope-${settings.auto ? "regulated-to-fried" : fileName(load)}.${blob.type.split("/")[1]}`);
+      deliver(blob, `dope-${settings.auto ? STOPS.map((stop) => stop.name.toLowerCase()).join("-to-") : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
       setProgress(null);
@@ -209,7 +209,7 @@ export default function App() {
               ))}
             </div>
             <button className="wide" aria-pressed={settings.auto} onClick={toggleAuto}>Move between both</button>
-            <p>{settings.auto ? "Drifts from Regulated to Fried and back, once a loop." : describeLoad(load)}</p>
+            <p>{settings.auto ? `Drifts from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop.` : describeLoad(load)}</p>
           </section>
 
           <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />

@@ -8,11 +8,11 @@ The graph is laid out from the centre to the edges and flows outwards at one
 steady speed. Nothing pulses: highs and lows show in which parts of the grid are
 affected.
 
-1. **Regulated:** highs and lows, spaced out, each a ring that thins and settles
+1. **Hit** (regulated): highs and lows, spaced out, each a ring that thins and settles
 2. **Fried:** every layer runs everywhere, and cells split into receptors
 
 The forms are melted into a height map, and the height picks a colour, which gives
-acid contour lines and pools. In Regulated that is one outline and one pool over a
+acid contour lines and pools. In Hit that is one outline and one pool over a
 smooth wave of near circles. The layers join on the way to Fried.
 
 Spacing and amplitude are artistic choices, not experimental values.
