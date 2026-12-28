@@ -20,7 +20,8 @@ canvas {
 header { display: flex; gap: 6px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 h1 { margin-right: auto; font-size: 15px; font-weight: 600; }
 h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
-fieldset { border: 0; padding: 10px 14px; min-width: 0; flex: 1; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
+fieldset { border: 0; padding: 10px 14px; min-width: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+section, .file { flex-shrink: 0; }
 
 button, .upload {
   background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap;
@@ -46,7 +47,10 @@ input[type="range"] { width: 100%; min-width: 0; height: 18px; margin: 0; displa
 .timeline .fill { fill: var(--curve); opacity: 0.25; }
 .timeline .tick { stroke: var(--muted); stroke-width: 2.5; }
 
-.sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; margin-top: 3px; font-size: 12px; }
+/* These two spread out to fill the window. The taller it is, the fewer and wider
+   the sliders in a row. */
+.group { display: flex; flex-direction: column; flex-grow: var(--rows-3); }
+.sliders { flex: 1; align-items: center; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; margin-top: 3px; font-size: 12px; }
 .time .slider { grid-template-columns: auto 1fr 38px; gap: 10px; align-items: center; margin-top: 2px; }
 .time .slider input { grid-row: 1; grid-column: 2; }
 .slider { display: grid; grid-template-columns: 1fr auto; }
@@ -73,10 +77,20 @@ footer button { flex: 1 1 auto; padding-inline: 6px; }
 footer p { flex-basis: 100%; color: var(--muted); }
 footer p:empty { position: absolute; }
 
+@media (min-height: 860px) {
+  .group { flex-grow: var(--rows-2); }
+  .sliders { grid-template-columns: 1fr 1fr; font-size: 13px; }
+}
+@media (min-height: 1160px) {
+  .group { flex-grow: var(--rows-1); }
+  .sliders { grid-template-columns: 1fr; }
+}
+
 /* Fingers need more room than a mouse */
 @media (pointer: coarse) {
   button, .upload { min-height: 40px; }
   .icon { width: 44px; }
+  .group { flex-grow: var(--rows-2); }
   .sliders { grid-template-columns: 1fr 1fr; font-size: 13px; }
   .upload, .palettes button { display: grid; align-content: center; }
   input[type="range"] { height: 30px; }

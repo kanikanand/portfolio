@@ -299,17 +299,19 @@ export default function App() {
             )}
           </section>
 
-          {Object.entries(SLIDERS).map(([group, sliders]) => (
-            <section key={group}>
-              <h2>{group}</h2>
-              <div className="sliders">
-                {/* Bands and the core belong to the pattern, so an image has none */}
-                {Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core"))).map(([key, spec]) => (
-                  <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />
-                ))}
-              </div>
-            </section>
-          ))}
+          {Object.entries(SLIDERS).map(([group, sliders]) => {
+            // Bands and the core belong to the pattern, so an image has none
+            const shown = Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core")));
+            return (
+              // Takes its share of any spare height, by how many rows it has
+              <section key={group} className="group" style={{ "--rows-1": shown.length, "--rows-2": Math.ceil(shown.length / 2), "--rows-3": Math.ceil(shown.length / 3) }}>
+                <h2>{group}</h2>
+                <div className="sliders">
+                  {shown.map(([key, spec]) => <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />)}
+                </div>
+              </section>
+            );
+          })}
         </fieldset>
 
         <footer>
