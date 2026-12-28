@@ -128,7 +128,7 @@ float layersAt(vec2 pos) {
 float rings(vec2 pos) {
   if (uRings == 0.0) return 0.0;
   float r = length(pos * vec2(1.0, uRes.y / uRes.x));
-  return uRings * (1.0 - smoothstep(0.45, 1.05, r)) * curve(timeAt(r), 0).g;
+  return uRings * (1.0 - smoothstep(0.35, 0.85, r)) * curve(timeAt(r), 0).g;
 }
 
 // Below 0 is dark, above 0 is light. With no layers on this is clean ovals

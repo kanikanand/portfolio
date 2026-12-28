@@ -29,7 +29,7 @@ function pulse([peak, amp, rise, fall, dip, dipLength], shape, t) {
 function train([peak, amp, rise, , , , length], t) {
   const u = ((((t - peak + rise * 0.6) % 1) + 1) % 1) / length;
   if (!(u < 1)) return 0;
-  return amp * Math.sin(2 * Math.PI * 2 * u ** 1.7) * (1 - smooth(0.3, 1, u));
+  return amp * Math.sin(2 * Math.PI * 1.5 * u ** 1.25) * (1 - smooth(0.2, 1, u));
 }
 
 // Rises gently with its event and stays on
@@ -102,9 +102,13 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 // `layersAt` returns the strength of each layer, 0..1, along the graph.
 export const STATES = {
   regulated: {
-    number: "01", name: "Regulated", note: "One full swell. It thins out and settles.",
-    // One slow build with a broad top, which never drops below baseline
-    events: [[0.3, 1, 0.26, 0.45, 0, 0.05, 0.55]],
+    number: "01", name: "Regulated", note: "Highs and lows, with room to settle in between.",
+    // Highs of different heights, spaced out in time. Each is followed by a gentle low
+    // and then calm.
+    events: [
+      [0.1, 1, 0.07, 0.1, 0.18, 0.12, 0.3], [0.38, 0.5, 0.06, 0.09, 0.1, 0.1, 0.26],
+      [0.62, 0.8, 0.07, 0.1, 0.2, 0.12, 0.28], [0.86, 0.35, 0.05, 0.08, 0.08, 0.09, 0.24],
+    ],
     shape: swell,
     motion: { round: 1, rings: 1, flow: 0.55 },
     layersAt: () => layers(() => 0),
@@ -183,12 +187,29 @@ function trainAt(load, complexity) {
   return (t) => events.reduce((sum, e) => sum + train(e, t), 0);
 }
 
-// Layers build along the graph, then ease off again so its end meets its start
+export const CURVE_SAMPLES = 1024;
+
+// The layers of each stop along the graph, worked out once. They build up, then ease
+// off again so the end meets the start.
+const layerTables = STOPS.map((stop) => {
+  const start = stop.layersAt(0);
+  return Array.from({ length: CURVE_SAMPLES }, (_, i) => {
+    const t = (i + 0.5) / CURVE_SAMPLES, end = smooth(0.86, 1, t);
+    return stop.layersAt(t).map((w, k) => lerp(w, start[k], end));
+  });
+});
+
 function layersAt(load, t) {
-  const [a, b, f] = between(load), end = smooth(0.86, 1, t);
-  const of = (stop) => stop.layersAt(t).map((w, k) => lerp(w, stop.layersAt(0)[k], end));
-  const y = of(b);
-  return of(a).map((w, k) => lerp(w, y[k], f));
+  const [a, b, f] = between(load), i = Math.min(CURVE_SAMPLES - 1, Math.floor(t * CURVE_SAMPLES));
+  const x = layerTables[STOPS.indexOf(a)][i], y = layerTables[STOPS.indexOf(b)][i];
+  return x.map((w, k) => lerp(w, y[k], f));
+}
+
+// The load when it drifts on its own: from regulated to fried and back once a loop,
+// resting a while at both ends
+export function driftAt(t) {
+  const x = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
+  return smooth(0.06, 0.94, x) * (STOPS.length - 1);
 }
 
 // [time, strength] of every stimulus that shows at this load
@@ -218,7 +239,8 @@ function outlineAt(load, side, complexity) {
   const [x, y] = [of(a), of(b)];
   // Regulated has no bands. The whole set grows in with the load.
   const bands = x.length ? morph(x, y, f) : y;
-  return (t) => bandAt(bands.filter(([, , half]) => half > 0), t);
+  const visible = bands.filter(([, , half]) => half > 0);
+  return (t) => bandAt(visible, t);
 }
 
 export const layerGain = (complexity) => 0.25 + 0.95 * complexity;
@@ -230,7 +252,6 @@ export function timeline(load, complexity) {
   return [graph, busy];
 }
 
-export const CURVE_SAMPLES = 1024;
 export const CURVE_ROWS = 2 + LAYERS / 4;
 
 // Lookup texture for the shader. Row 0 is [graph, rings, 0, 0], the next rows hold the
@@ -241,9 +262,12 @@ export function curveData(load, complexity) {
   const [above, below] = [0, 1].map((side) => outlineAt(load, side, complexity));
   for (let i = 0; i < CURVE_SAMPLES; i++) {
     const t = (i + 0.5) / CURVE_SAMPLES;
-    [graph(t), rings(t), 0, 0, ...layersAt(load, t).map((w) => w * gain), above(t), below(t)].forEach((value, n) => {
-      data[(Math.floor(n / 4) * CURVE_SAMPLES + i) * 4 + (n % 4)] = value;
-    });
+    const put = (n, value) => { data[((n >> 2) * CURVE_SAMPLES + i) * 4 + (n & 3)] = value; };
+    put(0, graph(t));
+    put(1, rings(t));
+    layersAt(load, t).forEach((w, k) => put(4 + k, w * gain));
+    put(4 + LAYERS, above(t));
+    put(5 + LAYERS, below(t));
   }
   return data;
 }

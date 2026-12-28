@@ -2,13 +2,13 @@
 
 A React and WebGL tool that turns two dopamine states into motion.
 The canvas is 1080 × 1350 px. One slider raises the dopamine load from one state
-to the other, blending their graphs and motion in between.
+to the other, blending their graphs and motion in between. On auto it goes there and back once a loop.
 
 The graph is laid out from the centre to the edges and flows outwards at one
 steady speed. Nothing pulses: highs and lows show in which parts of the grid are
 affected.
 
-1. **Regulated:** one slow swell sends out a thick ring, then thinner ones, then calm
+1. **Regulated:** highs and lows, spaced out, each a ring that thins and settles
 2. **Fried:** every layer runs everywhere, and cells split into receptors
 
 The forms are melted into a height map, and the height picks a colour, which gives

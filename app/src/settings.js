@@ -46,7 +46,7 @@ export const PALETTES = {
 };
 
 export const DEFAULTS = {
-  load: 0,
+  load: 0, auto: true,                // auto: the load drifts to fried and back by itself
   melt: 0.35, contours: 1, land: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, loop: 36,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 0.35,
@@ -61,7 +61,8 @@ export function fromHash(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const wanted = parseFloat(params.get("load"));
   const load = Number.isFinite(wanted) ? Math.min(STOPS.length - 1, Math.max(0, wanted)) : DEFAULTS.load;
-  const s = { ...DEFAULTS, load };
+  const auto = params.has("auto") ? params.get("auto") === "true" : !params.has("load");
+  const s = { ...DEFAULTS, load, auto };
   for (const [key, [, min, max]] of Object.entries(ALL_SLIDERS)) {
     const n = parseFloat(params.get(key));
     if (Number.isFinite(n)) s[key] = Math.min(max, Math.max(min, n));

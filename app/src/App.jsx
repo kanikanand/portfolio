@@ -66,6 +66,9 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(null);           // a finished file, on phones
 
+  const [drift, setDrift] = useState(0);              // the load on screen while it drifts
+  const load = settings.auto ? drift : settings.load;
+
   const canvasRef = useRef(null);
   const renderer = useRef(null);
   const live = useRef(null);
@@ -77,8 +80,9 @@ export default function App() {
 
   useEffect(() => {
     try {
-      renderer.current = createRenderer(canvasRef.current, () => live.current, (t) => {
+      renderer.current = createRenderer(canvasRef.current, () => live.current, (t, load) => {
         if (playhead.current) playhead.current.value = t;
+        setDrift(Math.round(load * 100) / 100);
       });
     } catch (e) {
       setMessage(e.message);
@@ -111,9 +115,13 @@ export default function App() {
 
   const set = (key, value) => setSettings((s) => ({ ...s, [key]: value }));
 
-  const setLoad = (load) => setSettings((s) => ({
-    ...s, load,
-  }));
+  // Choosing a load by hand stops the drift
+  const setLoad = (load) => setSettings((s) => ({ ...s, load, auto: false }));
+  const toggleAuto = () => {
+    stopGlide();
+    setDrift(load);
+    setSettings((s) => ({ ...s, load, auto: !s.auto }));
+  };
 
   // Clicking a state glides there through everything in between
   const glide = useRef(0);
@@ -122,7 +130,7 @@ export default function App() {
 
   function glideTo(target) {
     stopGlide();
-    const from = settings.load, length = 4000 * Math.abs(target - from) ** 0.6;
+    const from = load, length = 4000 * Math.abs(target - from) ** 0.6;
     if (!length || matchMedia("(prefers-reduced-motion: reduce)").matches) return setLoad(target);
     let start;
     const step = (now) => {
@@ -148,7 +156,7 @@ export default function App() {
 
   const openFile = (file) => file && attempt(async () => setMedia(await loadMedia(file)));
 
-  const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dope-${fileName(settings.load)}.png`));
+  const savePng = () => attempt(async () => deliver(await renderer.current.png(), `dope-${fileName(load)}.png`));
 
   const saveVideo = () => attempt(async () => {
     stopGlide();
@@ -157,7 +165,7 @@ export default function App() {
     setProgress(0);
     try {
       const blob = await renderer.current.record(setProgress);
-      deliver(blob, `dope-${fileName(settings.load)}.${blob.type.split("/")[1]}`);
+      deliver(blob, `dope-${settings.auto ? "regulated-to-fried" : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
       setProgress(null);
@@ -174,7 +182,7 @@ export default function App() {
     <div className="app">
       <main className="stage" onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (!recording) openFile(e.dataTransfer.files[0]); }}>
-        <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve at the chosen dopamine load"
+        <canvas ref={canvasRef} role="img" aria-label="Grid of dots distorted by the response curve of a dopamine state"
           style={{ "--w": CANVAS.width, "--h": CANVAS.height }} />
       </main>
 
@@ -190,18 +198,19 @@ export default function App() {
         <fieldset disabled={recording}>
           <section className="load">
             <h2><label htmlFor="load">Dopamine load</label></h2>
-            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={settings.load}
-              aria-valuetext={describeLoad(settings.load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
+            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={load}
+              aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
               {STOPS.map((stop, i) => (
-                <button key={stop.name} aria-pressed={settings.load === i}
+                <button key={stop.name} aria-pressed={!settings.auto && load === i}
                   onClick={() => glideTo(i)}><span>{stop.number}</span> {stop.name}</button>
               ))}
             </div>
-            <p>{describeLoad(settings.load)}</p>
+            <button className="wide" aria-pressed={settings.auto} onClick={toggleAuto}>Move between both</button>
+            <p>{settings.auto ? "Drifts from Regulated to Fried and back, once a loop." : describeLoad(load)}</p>
           </section>
 
-          <Timeline load={settings.load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
+          <Timeline load={load} complexity={settings.complexity} playhead={playhead} onSeek={(t) => renderer.current?.seek(t)} />
 
           <section>
             <h2>Colours</h2>

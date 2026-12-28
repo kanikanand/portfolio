@@ -1,6 +1,6 @@
 import { ACID, BLUR, FRAG, VERT } from "./shaders.js";
 import { CANVAS, COLORS } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, motionAt } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, driftAt, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Bands", "Core", "Fade"];
 const MOTIONS = ["Round", "Rings", "Stack", "Push", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
@@ -27,7 +27,7 @@ export function videoType() {
 }
 
 // Draws the effect. `getState()` is read every frame and returns
-// { settings, playing }. `onPhase` gets the loop position, 0..1.
+// { settings, playing }. `onPhase` gets the loop position, 0..1, and the load.
 export function createRenderer(canvas, getState, onPhase) {
   const gl = canvas.getContext("webgl2");
   if (!gl) throw new Error("WebGL 2 is not available in this browser.");
@@ -148,6 +148,7 @@ export function createRenderer(canvas, getState, onPhase) {
   let media = null, mediaSize = [1, 1];
   let phase = 0.35, last = performance.now(), frame = 0;
   let recording = null;
+  let loadNow = null, gap = 0;        // the load on screen, and how far it still is from the drift
   let drawn = {};                     // what the last frame showed
 
   function upload(source) {
@@ -155,8 +156,21 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.generateMipmap(gl.TEXTURE_2D);
   }
 
-  function render() {
+  // The settings to draw with. On auto the load follows the loop. Switching that on
+  // glides over from wherever the load was.
+  let wasAuto = null;
+  function current(seconds) {
     const { settings } = getState();
+    if (settings.auto && wasAuto === false) gap = loadNow - driftAt(phase);
+    wasAuto = settings.auto;
+    gap = settings.auto ? gap * Math.exp(-seconds / 0.9) : 0;
+    if (Math.abs(gap) < 0.002) gap = 0;
+    loadNow = settings.auto ? Math.min(1, Math.max(0, driftAt(phase) + gap)) : settings.load;
+    return { ...settings, load: loadNow };
+  }
+
+  function render() {
+    const settings = current(0);
     gl.useProgram(program);
     if (media instanceof HTMLVideoElement && media.readyState >= 2) upload(media);
     useCurve(settings);
@@ -172,7 +186,7 @@ export function createRenderer(canvas, getState, onPhase) {
   }
 
   function changed({ settings }) {
-    const next = { settings, media, phase };
+    const next = { settings, media, phase, loadNow };
     const same = Object.keys(next).every((k) => next[k] === drawn[k]);
     drawn = next;
     return !same || media instanceof HTMLVideoElement;
@@ -181,10 +195,13 @@ export function createRenderer(canvas, getState, onPhase) {
   function tick(now) {
     const state = getState();
     const { settings, playing } = state;
-    const step = playing || recording ? (now - last) / 1000 / settings.loop : 0;
+    const seconds = (now - last) / 1000, step = playing || recording ? seconds / settings.loop : 0;
     last = now;
     phase = (phase + step) % 1;
-    if (step) onPhase(phase);
+    if (step) {
+      current(seconds);
+      onPhase(phase, loadNow);
+    }
 
     if (changed(state)) render();
     if (recording) {
@@ -194,11 +211,12 @@ export function createRenderer(canvas, getState, onPhase) {
     }
     frame = requestAnimationFrame(tick);
   }
-  onPhase(phase);
+  current(0);
+  onPhase(phase, loadNow);
   frame = requestAnimationFrame(tick);
 
   return {
-    seek(t) { phase = t; onPhase(t); },
+    seek(t) { phase = t; gap = 0; current(0); onPhase(t, loadNow); },
 
     // An <img> or <video> that has finished loading, or null for the pattern
     setMedia(source) {
