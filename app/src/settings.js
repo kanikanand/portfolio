@@ -36,21 +36,13 @@ export const COLORS = {
 
 const palette = (ink, warm, paper, accent, soft, bg, spark) => ({ ink, warm, paper, accent, soft, bg, spark });
 
-// Every palette draws on these, so a pink or a brown is the same one everywhere
-const black = "#1c1314", plum = "#382d43", darkBrown = "#502b15";
-const brown = "#8d714c", olive = "#636057", grey = "#c0b7b7";
-const cream = "#eae6cd", mint = "#c9dfca";
-const lightPink = "#fb9fbe", hotPink = "#ec4a9e", purple = "#9966cc";
-const orange = "#f7603e", amber = "#f9ae51", yellow = "#efe949";
-const royal = "#3461bb", sky = "#2bb4d3";
-
 export const PALETTES = {
-  Sex: palette(grey, brown, brown, hotPink, plum, black, hotPink),
-  Rave: palette(sky, royal, yellow, orange, hotPink, plum, royal),
-  Sugar: palette(grey, amber, amber, purple, lightPink, sky, purple),
-  Caffeine: palette(mint, cream, cream, olive, mint, darkBrown, olive),
-  Doomscroll: palette(brown, orange, orange, royal, hotPink, royal, hotPink),
-  Munchies: palette(lightPink, yellow, grey, darkBrown, yellow, royal, darkBrown),
+  Sex: palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
+  Rave: palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
+  Sugar: palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
+  Caffeine: palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
+  Doomscroll: palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
+  Munchies: palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
 };
 
 // Swaps the two ends of a palette: the backdrop trades places with the pools, and the
