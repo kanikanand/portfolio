@@ -3,6 +3,7 @@ import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
+import Swatches from "./Swatches.jsx";
 import SaveSheet, { OPEN_ELSEWHERE, viewerBlocksFiles } from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -284,12 +285,7 @@ export default function App() {
                 );
               })}
             </div>
-            <div className="swatches">
-              {Object.entries(COLORS).map(([key, label]) => (
-                <input key={key} type="color" aria-label={label} title={label} value={settings[key]}
-                  onChange={(e) => set(key, e.target.value)} />
-              ))}
-            </div>
+            <Swatches colors={settings} onChange={(colors) => setSettings((s) => ({ ...s, ...colors }))} />
             {showCodes && (
               <div className="codes">
                 {Object.entries(COLORS).map(([key, label]) => (
