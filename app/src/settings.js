@@ -37,12 +37,12 @@ export const COLORS = {
 const palette = (ink, warm, paper, accent, soft, bg, spark) => ({ ink, warm, paper, accent, soft, bg, spark });
 
 export const PALETTES = {
-  Sex: palette("#cec9cf", "#825e46", "#825e46", "#e92a92", "#3c2b33", "#1c1314", "#e92a92"),
-  Rave: palette("#56c6ca", "#3954a5", "#f4ec56", "#f15524", "#ef5ea3", "#342e52", "#3954a5"),
-  Sugar: palette("#b6a19c", "#f9ae51", "#f9ae51", "#9966cc", "#ff99cc", "#00a2db", "#9966cc"),
-  Caffeine: palette("#c9dfca", "#eae6cd", "#eae6cd", "#636057", "#c9dfca", "#4f2a0c", "#636057"),
-  Doomscroll: palette("#988451", "#fd6a58", "#fd6a58", "#455ed4", "#f662d2", "#455ed4", "#f662d2"),
-  Munchies: palette("#f7a4af", "#eae53b", "#bcbabb", "#512c1d", "#eae53b", "#1e71b7", "#512c1d"),
+  Sex: palette("#ffd7d7", "#ffb3d7", "#ff88a2", "#fc4c5d", "#e00b00", "#aa0800", "#5b1608"),
+  Rave: palette("#b097ff", "#8576f4", "#3a77db", "#0e739b", "#036a6d", "#023d42", "#002128"),
+  Sugar: palette("#e2ef30", "#ff8257", "#ff618e", "#ff7bd3", "#e9a6ff", "#8d8aff", "#0099ff"),
+  Caffeine: palette("#42220d", "#6d3119", "#b24736", "#e29b91", "#edc8c0", "#f4e4d0", "#c6baaf"),
+  Doomscroll: palette("#1cfabd", "#cbf0e8", "#c7b8f2", "#ded7f2", "#7c7d82", "#393c3f", "#1e1e21"),
+  Munchies: palette("#6d3119", "#ffde55", "#fff7d2", "#ff99cc", "#ff3399", "#1fb242", "#006633"),
 };
 
 // Swaps the two ends of a palette: the backdrop trades places with the pools, and the
