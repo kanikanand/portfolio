@@ -143,8 +143,6 @@ export function createRenderer(canvas, getState, onPhase) {
     soften(broad.textures[0], half.w, broad, { fixed: 70 });
     gl.useProgram(acid);
     ["uDark", "uLight", "uBroad", "uFused"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
-    gl.uniform1i(acidLoc("uCells"), 6);
-    gl.uniform1i(acidLoc("uImage"), media ? 1 : 0);
     gl.uniform2f(acidLoc("uRes"), width, height);
     gl.uniform1f(acidLoc("uPhase"), phase);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
@@ -152,7 +150,6 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1f(acidLoc("uLoad"), load);
     for (const key of Object.keys(COLORS)) gl.uniform3fv(acidLoc("u" + key[0].toUpperCase() + key.slice(1)), rgb(settings[key]));
     [forms, lights, broad, wide].forEach((image, i) => bind(2 + i, image.textures[0]));
-    bind(6, full.textures[2]);
     draw(null);
     gl.activeTexture(gl.TEXTURE0);
   }

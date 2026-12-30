@@ -15,7 +15,7 @@ uniform sampler2D uMedia;
 uniform sampler2D uCurve;           // see curveData() in states.js
 layout(location = 0) out vec4 outLight;   // the light forms
 layout(location = 1) out vec4 outDark;    // the dark forms
-layout(location = 2) out vec4 outCell;    // width and height of the cells here, in units of 128 pixels, and the hits
+layout(location = 2) out vec4 outCell;    // width and height of the cells here, in units of 128 pixels
 
 const float PI = 3.14159265, TAU = 6.2831853;
 const vec2 SHEET = vec2(1080.0, 1350.0);   // sizes count in these pixels, however large it is drawn
@@ -287,13 +287,7 @@ void main() {
   float seen = cover * fade, dark = (1.0 - light) * (1.0 - detail);
   outLight = vec4(cover * (1.0 - dark));
   outDark = vec4(dark * seen);
-  // The hits on their way outwards, for the inside of an image's dark forms
-  float far = length(p * vec2(1.0, uRes.y / uRes.x));
-  far += 0.09 * sin(p.x * 3.4 + 1.6 * sin(p.y * 2.3 + uPhase * TAU)) + 0.07 * sin(p.y * 4.3 + p.x * 1.7 - uPhase * TAU);
-  far += uDistortion * 0.12 * curve(timeAt(abs(p.y)), 0).r * sin(p.x * 9.0);
-  // Calm rings keep going between the hits, so no letter is ever left blank
-  float pulse = 0.7 * curve(timeAt(max(0.0, far)), 0).g + 0.6 * sin((1.15 * far * uSpread - 2.0 * uPhase) * TAU);
-  outCell = vec4(SHEET * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.5 + 0.5 * clamp(pulse, -1.0, 1.0), 1.0);
+  outCell = vec4(SHEET * 0.5 / vec2(here.y, rowAt(p.y).y) / 128.0, 0.0, 1.0);
 }`;
 
 // Blurs forms by a share of their cell, or by a fixed amount. With uTight at 0 the
@@ -334,8 +328,6 @@ precision highp sampler2D;
 uniform sampler2D uDark, uLight, uBroad;   // blurred forms
 uniform vec2 uRes;
 uniform sampler2D uFused;            // dark forms, blurred as for fusing
-uniform sampler2D uCells;
-uniform bool uImage;
 uniform float uContours, uLand, uLoad, uPhase;
 uniform vec3 uBg, uInk, uPaper, uAccent, uSoft, uWarm, uSpark;
 out vec4 outColor;
@@ -349,8 +341,6 @@ vec3 ramp(float x, float load) {
   // On the way they slide into place, so layers arrive as moving contours, and no
   // area ever fades from one colour to another.
   float calm[14] = float[14](-0.4, -0.3, -0.2, 0.13, 0.27, 0.36, 0.42, 0.42, 0.46, 0.51, 0.56, 1.05, 1.15, 1.25);
-  // The dark forms of an image hold several layers, so there the pool is spread out
-  if (uImage) calm = float[14](-0.4, -0.3, -0.2, 0.13, 0.27, 0.36, 0.43, 0.56, 0.58, 0.6, 0.63, 0.82, 0.9, 1.1);
   float full[14] = float[14](0.0, 0.06, 0.13, 0.13, 0.27, 0.36, 0.42, 0.56, 0.6, 0.66, 0.74, 0.86, 0.93, 1.0);
   vec3 colors[14] = vec3[14](uInk, uWarm, uInk, uInk, uPaper, uAccent, uSoft, uSoft, uAccent, uPaper, uBg, uBg, uSpark, uBg);
   // While they are squeezed together, the pool's second line and halo stay hidden
@@ -403,16 +393,7 @@ void main() {
   // Regulated: one smooth wave runs outwards in near circles, under solid dark forms
   float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv));
   float dark = max(heightAt(uDark, uv), 0.9 * solid);
-  float inside = 0.0, swell = 0.1;
-  if (uImage) {
-    // The forms of an image are too solid to show rings by themselves. So each hit runs
-    // through them as layers of colour, and the ground behind keeps quieter.
-    float hit = texture(uCells, uv).b * 2.0 - 1.0;
-    // Only from their edges inwards, so the outline stays whole
-    inside = smoothstep(0.5, 0.88, dark) * (hit < 0.0 ? 0.37 * hit - 0.1 : 0.21 * hit - 0.1);
-    swell = 0.05;
-  }
-  float calm = 0.27 + uLand * swell * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark + inside - 0.12 * heightAt(uLight, uv);
+  float calm = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark - 0.12 * heightAt(uLight, uv);
 
   height = mix(calm, height, load);
   // Contours above 1 fold the ramp back on itself, for more lines
