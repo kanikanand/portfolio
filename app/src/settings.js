@@ -6,9 +6,6 @@ export const SLIDERS = {
     distortion: ["Warp", 0, 1, 0.01, "Bends shapes out of their clean form"],
     complexity: ["Fragments", 0, 1, 0.01, "More, smaller pieces towards Fried"],
     spread: ["Rings", 0.4, 2, 0.05, "Fits in more, tighter rings"],
-    melt: ["Soft edges", 0, 1, 0.01, "From crisp pixels to soft liquid"],
-    contours: ["Outlines", 0.4, 3, 0.05, "More colour lines around shapes"],
-    land: ["Waves", 0, 2, 0.05, "Bigger light and dark areas"],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
@@ -75,7 +72,6 @@ export function shuffleShades(s) {
 
 export const DEFAULTS = {
   load: 0, auto: true,                // auto: the load drifts to fried and back by itself
-  melt: 0.35, contours: 1, land: 1,
   distortion: 0.9, complexity: 0.8, spread: 1, speed: 3,
   cols: 5.5, rows: 9, pinch: 4.5, size: 0.97, bands: 2.2, core: 0.5, fade: 0.35,
   invert: false,
@@ -114,7 +110,6 @@ const between = (min, max, step) => +(min + Math.round((Math.random() * (max - m
 
 // The ranges Shuffle picks from, a little narrower than the sliders
 const SHUFFLE = {
-  melt: [0, 0.7], contours: [0.7, 1.7], land: [0, 1.5],
   distortion: [0.3, 1], complexity: [0.2, 1], spread: [0.5, 1.5],
   cols: [3, 9], rows: [5, 15], pinch: [1, 8], size: [0.7, 1], bands: [1.5, 5], core: [0, 0.75], fade: [0, 0.6],
 };

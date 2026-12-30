@@ -1,7 +1,7 @@
 import { FPS, movieScales, writeMovie } from "./movie.js";
 import { ACID, BLUR, FRAG, VERT } from "./shaders.js";
 import { CANVAS, COLORS, loopSeconds } from "./settings.js";
-import { CURVE_ROWS, CURVE_SAMPLES, curveData, driftAt, motionAt } from "./states.js";
+import { CURVE_ROWS, CURVE_SAMPLES, curveData, driftAt, liquidAt, motionAt } from "./states.js";
 
 const FLOATS = ["Distortion", "Spread", "Cols", "Rows", "Pinch", "Size", "Bands", "Core", "Fade"];
 const MOTIONS = ["Round", "Rings", "Stack", "Push", "Pile", "Cross", "Flow", "Speed", "Detail", "Fine", "Chaos", "Allover"];
@@ -134,8 +134,9 @@ export function createRenderer(canvas, getState, onPhase) {
 
   // Melts the forms and colours them by height
   function dissolve(settings) {
-    const { load } = settings;                      // 0 is regulated, 1 is fried
-    const reach = (0.15 + 0.85 * settings.melt) * (1.15 - 0.15 * load);
+    const { load } = settings;                      // 0 is Hit, 1 is Fried
+    const { melt, land, contours } = liquidAt(load);
+    const reach = (0.15 + 0.85 * melt) * (1.15 - 0.15 * load);
     soften(full.textures[1], width, wide, { reach: 0.54, tight: 0 });
     soften(full.textures[1], width, forms, { reach, tight: load });
     soften(full.textures[0], width, lights, { reach, tight: load });
@@ -149,8 +150,8 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.uniform1f(acidLoc("uFlow"), motionAt(load).flow);
     gl.uniform1f(acidLoc("uSpread"), settings.spread);
     gl.uniform1f(acidLoc("uPhase"), phase);
-    gl.uniform1f(acidLoc("uContours"), settings.contours);
-    gl.uniform1f(acidLoc("uLand"), settings.land);
+    gl.uniform1f(acidLoc("uContours"), contours);
+    gl.uniform1f(acidLoc("uLand"), land);
     gl.uniform1f(acidLoc("uLoad"), load);
     for (const key of Object.keys(COLORS)) gl.uniform3fv(acidLoc("u" + key[0].toUpperCase() + key.slice(1)), rgb(settings[key]));
     [forms, lights, broad, wide].forEach((image, i) => bind(2 + i, image.textures[0]));

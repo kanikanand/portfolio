@@ -234,6 +234,9 @@ export function motionAt(load) {
   return m;
 }
 
+// How the liquid behaves, from Hit to Fried. melt: soft edges, land: waves, contours: outlines
+export const liquidAt = (load) => ({ melt: lerp(0.5, 0.2, load), land: lerp(0.5, 0, load), contours: lerp(1, 3, load) });
+
 export function colorsAt(load) {
   const [a, b, f] = between(load);
   const channel = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
