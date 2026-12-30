@@ -4,6 +4,7 @@ import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, coloursOf, fromHash, inverted
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Swatches from "./Swatches.jsx";
+import lettering from "./lettering.svg?raw";
 import SaveSheet, { OPEN_ELSEWHERE, viewerBlocksFiles } from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -30,8 +31,19 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
-function loadMedia(file) {
-  const url = URL.createObjectURL(file);
+// An SVG that only has a viewBox has no size of its own, and some browsers can't draw it
+async function withSize(file) {
+  const svg = new DOMParser().parseFromString(await file.text(), "image/svg+xml").documentElement;
+  const [, , w, h] = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+  if (!(w > 0 && h > 0)) return file;
+  const scale = 2700 / Math.max(w, h);
+  svg.setAttribute("width", w * scale);
+  svg.setAttribute("height", h * scale);
+  return new File([new XMLSerializer().serializeToString(svg)], file.name, { type: file.type });
+}
+
+async function loadMedia(file) {
+  const url = URL.createObjectURL(file.type === "image/svg+xml" ? await withSize(file) : file);
   return new Promise((resolve, reject) => {
     const fail = () => { URL.revokeObjectURL(url); reject(new Error(`${file.name} could not be opened.`)); };
     if (file.type.startsWith("video/")) {
@@ -131,27 +143,31 @@ export default function App() {
 
   // Choosing a load by hand stops the drift
   const setLoad = (load) => setSettings((s) => ({ ...s, load, auto: false }));
-  const toggleAuto = () => {
+  const startAuto = () => {
     stopGlide();
+    setPlaying(true);
+    if (settings.auto) return;
     setDrift(load);
-    setSettings((s) => ({ ...s, load, auto: !s.auto }));
+    setSettings((s) => ({ ...s, load, auto: true }));
   };
 
   // Clicking a state glides there through everything in between
   const glide = useRef(0);
-  const stopGlide = () => cancelAnimationFrame(glide.current);
-  useEffect(() => stopGlide, []);
+  const [goal, setGoal] = useState(null);             // where a glide is heading, so its button lights up at once
+  const stopGlide = () => { cancelAnimationFrame(glide.current); setGoal(null); };
+  useEffect(() => () => cancelAnimationFrame(glide.current), []);
 
   function glideTo(target) {
     stopGlide();
-    const from = load, length = 4000 * Math.abs(target - from) ** 0.6;
+    const from = load, length = 2000 * Math.abs(target - from) ** 0.6;
     if (!length || matchMedia("(prefers-reduced-motion: reduce)").matches) return setLoad(target);
+    setGoal(target);
     let start;
     const step = (now) => {
       start ??= now;
       const x = Math.min(1, (now - start) / length);
       setLoad(x === 1 ? target : +(from + (target - from) * x * x * (3 - 2 * x)).toFixed(3));
-      if (x < 1) glide.current = requestAnimationFrame(step);
+      if (x < 1) glide.current = requestAnimationFrame(step); else setGoal(null);
     };
     glide.current = requestAnimationFrame(step);
   }
@@ -167,6 +183,14 @@ export default function App() {
     setMessage("");
     try { await action(); } catch (e) { setMessage(e.message); }
   }
+
+  // It opens with the lettering, unless something else was picked in the meantime
+  useEffect(() => {
+    let gone = false;
+    loadMedia(new File([lettering], "Dopamine lettering", { type: "image/svg+xml" }))
+      .then((own) => { if (!gone) setMedia((m) => m ?? { ...own, own: true }); }).catch(() => {});
+    return () => { gone = true; };
+  }, []);
 
   const openFile = (file) => file && attempt(async () => setMedia(await loadMedia(file)));
 
@@ -208,7 +232,7 @@ export default function App() {
   const copyLink = () => attempt(async () => {
     const url = location.href.split("#")[0] + toHash(settings);
     try { await navigator.clipboard.writeText(url); } catch { throw new Error("The link could not be copied. Copy it from the address bar."); }
-    setMessage(media ? "Link copied. It keeps the settings, not your file." : "Link copied.");
+    setMessage(media && !media.own ? "Link copied. It keeps the settings, not your file." : "Link copied.");
   });
 
   return (
@@ -245,10 +269,10 @@ export default function App() {
             <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={load} aria-label="Dopamine load"
               aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
-              <button aria-pressed={!settings.auto && load === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
-              <button aria-pressed={settings.auto} onClick={toggleAuto}
+              <button aria-pressed={!settings.auto && (goal ?? load) === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
+              <button aria-pressed={settings.auto} onClick={startAuto}
                 title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Stack</button>
-              <button aria-pressed={!settings.auto && load === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
+              <button aria-pressed={!settings.auto && (goal ?? load) === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
             </div>
           </section>
 
