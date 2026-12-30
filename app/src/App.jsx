@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, coloursOf, fromHash, inverted, recolour, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
 import ColorField from "./ColorField.jsx";
 import Swatches from "./Swatches.jsx";
@@ -9,8 +9,6 @@ import Timeline from "./Timeline.jsx";
 
 
 // Whether two sets hold the same colours, wherever they are used
-const colorsOf = (c) => [...new Set(Object.keys(COLORS).map((k) => c[k]))].sort().join();
-const sameColors = (a, b) => colorsOf(a) === colorsOf(b);
 
 function describeLoad(load) {
   if (Number.isInteger(load)) return STOPS[load].note;
@@ -59,9 +57,9 @@ function IconButton({ name, pressed, onClick, children }) {
   );
 }
 
-function Slider({ id, spec: [label, min, max, step], value, onChange }) {
+function Slider({ id, spec: [label, min, max, step, hint], value, onChange, onHint }) {
   return (
-    <label className="slider">
+    <label className="slider" onPointerEnter={() => onHint?.(hint)} onFocus={() => onHint?.(hint)}>
       <span>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={(e) => onChange(id, +e.target.value)} />
@@ -74,6 +72,7 @@ export default function App() {
   const [settings, setSettings] = useState(() => fromHash(location.hash));
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [media, setMedia] = useState(null);
+  const [hint, setHint] = useState(null);            // what the slider in use does
   const [elapsed, setElapsed] = useState(null);       // seconds so far while recording
   const [saving, setSaving] = useState(null);         // 0..1 while the video is drawn
   const [openEnded, setOpenEnded] = useState(false);  // whether that goes on past one loop
@@ -274,7 +273,7 @@ export default function App() {
             </div>
             <div className="palettes">
               {Object.entries(PALETTES).map(([name, plain]) => {
-                const colors = settings.invert ? inverted(plain) : plain, active = sameColors(settings, colors);
+                const colors = settings.invert ? inverted(plain) : plain, active = coloursOf(settings).every((c) => coloursOf(plain).includes(c));
                 return (
                   <button key={name} aria-pressed={active} onClick={() => setSettings((s) => ({ ...s, ...colors }))}>
                     <span className="chip" aria-hidden="true">
@@ -288,8 +287,9 @@ export default function App() {
             <Swatches colors={settings} onChange={(colors) => setSettings((s) => ({ ...s, ...colors }))} />
             {showCodes && (
               <div className="codes">
-                {Object.entries(COLORS).map(([key, label]) => (
-                  <ColorField key={key} label={label} value={settings[key]} onChange={(v) => set(key, v)} />
+                {coloursOf(settings).map((value, i, list) => (
+                  <ColorField key={i} label={COLORS[Object.keys(COLORS).find((k) => settings[k] === value)]} value={value}
+                    onChange={(v) => setSettings((s) => ({ ...s, ...recolour(s, list.with(i, v)) }))} />
                 ))}
               </div>
             )}
@@ -301,9 +301,9 @@ export default function App() {
             return (
               // Takes its share of any spare height, by how many rows it has
               <section key={group} className="group" style={{ "--rows-1": shown.length, "--rows-2": Math.ceil(shown.length / 2), "--rows-3": Math.ceil(shown.length / 3) }}>
-                <h2>{group}</h2>
+                <h2>{group}{group === "Effect" && hint && <span className="hint">{hint}</span>}</h2>
                 <div className="sliders">
-                  {shown.map(([key, spec]) => <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} />)}
+                  {shown.map(([key, spec]) => <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} onHint={setHint} />)}
                 </div>
               </section>
             );

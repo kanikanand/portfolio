@@ -47,6 +47,7 @@ input[type="range"] { width: 100%; min-width: 0; height: 18px; margin: 0; displa
 .timeline .fill { fill: var(--curve); opacity: 0.25; }
 .timeline .tick { stroke: var(--muted); stroke-width: 2.5; }
 
+.hint { float: right; font-weight: 400; }
 /* These two spread out to fill the window. The taller it is, the fewer and wider
    the sliders in a row. */
 .group { display: flex; flex-direction: column; flex-grow: var(--rows-3); }
@@ -65,11 +66,18 @@ output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mut
 .palettes button { display: grid; gap: 4px; padding: 5px 4px; font-size: 12px; min-width: 0; }
 .chip { display: flex; }
 .chip i { flex: 1; height: 12px; }
-.swatches { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+.swatches { position: relative; display: flex; margin-top: 8px; }
+.swatch { flex: 1; min-width: 0; }
+.swatches button { width: 100%; height: 20px; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; }
+.swatches button:hover { color: var(--text); }
+.swatches .back { width: 26px; height: 32px; font-size: 18px; }
 /* Sideways drags reorder, up and down still scrolls the panel */
-.swatches input { cursor: grab; touch-action: pan-y; }
-.swatches .held { position: relative; z-index: 1; cursor: grabbing; }
-input[type="color"] { width: 100%; height: 24px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+.swatches input { display: block; width: 100%; height: 32px; padding: 0; border: 0; border-radius: 0; background: none; cursor: grab; touch-action: pan-y; }
+.swatches input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input::-webkit-color-swatch { border: 0; border-radius: 0; }
+.swatches input::-moz-color-swatch { border: 0; border-radius: 0; }
+.swatches .held { position: relative; z-index: 1; }
+.swatches .held input { cursor: grabbing; outline: 2px solid var(--text); }
 .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 6px; }
 .code { display: grid; gap: 2px; }
 .code input { width: 100%; height: 26px; padding: 0 6px; background: none; border: 1px solid var(--line); border-radius: 6px; font-family: ui-monospace, monospace; }
@@ -97,7 +105,10 @@ footer p:empty { position: absolute; }
   .sliders { grid-template-columns: 1fr 1fr; font-size: 13px; }
   .upload, .palettes button { display: grid; align-content: center; }
   input[type="range"] { height: 30px; }
-  input[type="color"], .code input { height: 36px; }
+  .swatches input, .swatches .back { height: 40px; }
+  .swatches button { height: 32px; font-size: 18px; }
+  .swatches .back { width: 40px; }
+  .code input { height: 36px; }
 }
 
 /* Canvas on top. The header and footer stay in reach while the rest scrolls. */
