@@ -79,6 +79,31 @@ function Slider({ id, spec: [label, min, max, step, hint], value, onChange, onHi
   );
 }
 
+function SaveMenu({ actions }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const escape = (e) => { if (e.key === "Escape") { setOpen(false); box.current?.querySelector("button").focus(); } };
+    addEventListener("pointerdown", outside);
+    addEventListener("keydown", escape);
+    return () => { removeEventListener("pointerdown", outside); removeEventListener("keydown", escape); };
+  }, [open]);
+  return (
+    <div className="save" ref={box}>
+      <button className="icon" aria-label="Save or share" title="Save or share" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11" /></svg>
+      </button>
+      {open && (
+        <div className="menu">
+          {actions.map(([name, act]) => <button key={name} onClick={() => { setOpen(false); act(); }}>{name}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [settings, setSettings] = useState(() => fromHash(location.hash));
   const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -233,6 +258,10 @@ export default function App() {
     setMessage(media && !media.own ? "Link copied. It keeps the settings, not your file." : "Link copied.");
   });
 
+  const status = busy ? "Drawing every frame in high resolution. Keep this tab open and in front." : recording
+    ? openEnded ? "Recording live. Press Stop when you're done." : "Recording live. Stops after one loop, unless you change something."
+    : message;
+
   return (
     <div className="app">
       <main className="stage" onDragOver={(e) => e.preventDefault()}
@@ -245,7 +274,6 @@ export default function App() {
 
       <aside className="panel">
         <header>
-          <h1>Dopamine</h1>
           <label className="upload">
             Image
             <input type="file" accept="image/*,video/*" disabled={busy} aria-label="Upload an image or video"
@@ -253,6 +281,17 @@ export default function App() {
           </label>
           <button onClick={() => setSettings(shuffleAll)} disabled={busy}>Shuffle</button>
           <button className="play" onClick={() => setPlaying(!playing)} disabled={busy}>{playing ? "Pause" : "Play"}</button>
+          {busy || recording ? (
+            <button className={busy ? undefined : "recording"} onClick={busy ? () => renderer.current.cancelSaving() : () => renderer.current.stopRecording()}>
+              {busy ? `Cancel ${Math.round(saving * 100)}%` : `Stop ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
+            </button>
+          ) : (
+            <SaveMenu actions={[
+              ["Save PNG", savePng],
+              (videoType() || typeof VideoEncoder !== "undefined") && ["Save video", saveVideo],
+              ["Copy link", copyLink],
+            ].filter(Boolean)} />
+          )}
         </header>
 
         <fieldset disabled={busy}>
@@ -320,19 +359,7 @@ export default function App() {
           })}
         </fieldset>
 
-        <footer>
-          <button onClick={savePng} disabled={recording || busy}>Save PNG</button>
-          {(videoType() || typeof VideoEncoder !== "undefined") && (
-            <button className={recording ? "recording" : undefined}
-              onClick={busy ? () => renderer.current.cancelSaving() : recording ? () => renderer.current.stopRecording() : saveVideo}>
-              {busy ? `Cancel ${Math.round(saving * 100)}%` : recording ? `Stop ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}` : "Save video"}
-            </button>
-          )}
-          <button onClick={copyLink}>Copy link</button>
-          <p role="status">{busy ? "Drawing every frame in high resolution. Keep this tab open and in front." : recording
-            ? openEnded ? "Recording live. Press Stop when you're done." : "Recording live. Stops after one loop, unless you change something."
-            : message}</p>
-        </footer>
+        {status && <p className="message" role="status">{status}</p>}
       </aside>
     </div>
   );

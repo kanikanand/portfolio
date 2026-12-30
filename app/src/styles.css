@@ -18,7 +18,13 @@ canvas {
 
 .panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
 header { display: flex; gap: 6px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-h1 { margin-right: auto; font-size: 15px; font-weight: 600; }
+header > button, header > .upload { flex: 1; text-align: center; }
+.save { position: relative; }
+.save .icon { width: 34px; height: 100%; min-height: 29px; }
+.save .icon[aria-expanded="true"] { background: var(--text); color: var(--bg); }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; min-width: 130px; padding: 4px; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+.menu button { border: 0; text-align: left; }
+.menu button:hover { background: var(--line); }
 h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
 fieldset { border: 0; padding: 10px 14px; min-width: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 section, .file { flex-shrink: 0; }
@@ -78,16 +84,13 @@ output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mut
 .grip:hover { color: var(--text); }
 .grip svg { width: 14px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
-footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-top: 1px solid var(--line); }
-footer button { flex: 1 1 auto; padding-inline: 6px; }
 .recording { background: #d92038; border-color: #d92038; color: #fff; font-variant-numeric: tabular-nums; }
-footer p { flex-basis: 100%; color: var(--muted); }
-footer p:empty { position: absolute; }
+.message { padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); }
 
 /* Fingers need more room than a mouse */
 @media (pointer: coarse) {
   button, .upload { min-height: 40px; }
-  .icon { width: 44px; }
+  .icon, .save .icon { width: 44px; }
   .sliders { font-size: 13px; }
   .slider { min-height: 32px; grid-template-columns: 84px 1fr 34px; }
   .upload, .palettes button { display: grid; align-content: center; }
@@ -98,7 +101,7 @@ footer p:empty { position: absolute; }
   .colors .grip { min-height: 0; }
 }
 
-/* Canvas on top. The header and footer stay in reach while the rest scrolls. */
+/* Canvas on top. The header stays in reach while the rest scrolls. */
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: 44dvh minmax(0, 1fr); }
   .stage { padding: 8px; }
