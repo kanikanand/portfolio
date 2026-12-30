@@ -1,5 +1,3 @@
-import { STOPS } from "./states.js";
-
 export const CANVAS = { width: 1080, height: 1350 };
 
 // [label, min, max, step, what turning it up does]
@@ -91,7 +89,7 @@ const ALL_SLIDERS = Object.assign({ speed: SPEED }, ...Object.values(SLIDERS));
 export function fromHash(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const wanted = parseFloat(params.get("load"));
-  const load = Number.isFinite(wanted) ? Math.min(STOPS.length - 1, Math.max(0, wanted)) : DEFAULTS.load;
+  const load = Number.isFinite(wanted) ? Math.min(1, Math.max(0, wanted)) : DEFAULTS.load;
   const auto = params.has("auto") ? params.get("auto") === "true" : !params.has("load");
   const s = { ...DEFAULTS, load, auto };
   for (const [key, [, min, max]] of Object.entries(ALL_SLIDERS)) {

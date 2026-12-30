@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { colorsAt, stimuli, timeline } from "./states.js";
 
-const W = 280, BASE = 44, UNIT = 38;    // UNIT is the height of amplitude 1
+const W = 280, BASE = 35, UNIT = 31;    // UNIT is the height of amplitude 1
 
 // The response curve at this load with a scrubber. The render loop moves the
 // scrubber through the ref, so playback doesn't re-render React.

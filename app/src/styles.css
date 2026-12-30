@@ -46,7 +46,7 @@ input[type="range"] { width: 100%; min-width: 0; height: 18px; margin: 0; displa
 .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file button { color: var(--text); }
 
-.stops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.stops { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px; margin-top: 6px; }
 .timeline svg { display: block; width: 100%; height: auto; }
 .timeline .grid { stroke: var(--line); }
 .timeline .curve { fill: none; stroke: var(--curve); stroke-width: 2.5; stroke-linejoin: round; }
@@ -61,6 +61,7 @@ output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mut
 
 .heading { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .heading h2 { margin-right: auto; }
+.stops .icon { width: 34px; height: 100%; }
 .icon { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; }
 .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }

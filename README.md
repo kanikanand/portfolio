@@ -2,14 +2,15 @@
 
 A React and WebGL tool that turns two dopamine states into motion.
 The canvas is 1080 × 1350 px. One slider raises the dopamine load from one state
-to the other, blending their graphs and motion in between. Stack goes there and back once a loop.
+to the other, blending their graphs and motion in between. The loop button drifts there and back once a loop.
 
 The graph is laid out from the centre to the edges and flows outwards at one
 steady speed. Nothing pulses: highs and lows show in which parts of the grid are
 affected.
 
-1. **Hit** (regulated): highs and lows, spaced out, each a ring that thins and settles
-2. **Fried:** every layer runs everywhere, and cells split into receptors
+1. **Hit:** one extreme high, then straight into emptiness
+2. **Stack:** hit upon hit, none of them settled before the next, halfway to Fried
+3. **Fried:** every layer runs everywhere, and cells split into receptors
 
 The forms are melted into a height map, and the height picks a colour, which gives
 acid contour lines and pools. In Hit that is one outline and one pool over a

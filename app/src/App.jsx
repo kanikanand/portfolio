@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
 import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, coloursOf, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
-import { STOPS } from "./states.js";
+import { STOPS, loadOf } from "./states.js";
 import ColorList from "./ColorList.jsx";
 import lettering from "./lettering.svg?raw";
 import SaveSheet, { OPEN_ELSEWHERE, viewerBlocksFiles } from "./SaveSheet.jsx";
@@ -10,13 +10,15 @@ import Timeline from "./Timeline.jsx";
 
 // Whether two sets hold the same colours, wherever they are used
 
+const stopAt = (load) => STOPS.find((_, i) => loadOf(i) === load);
+
 function describeLoad(load) {
-  if (Number.isInteger(load)) return STOPS[load].note;
-  const [from, to] = [STOPS[Math.floor(load)], STOPS[Math.ceil(load)]];
-  return `${Math.round((load % 1) * 100)}% of the way from ${from.name} to ${to.name}.`;
+  if (stopAt(load)) return stopAt(load).note;
+  const at = load * (STOPS.length - 1), from = Math.floor(at);
+  return `${Math.round((at - from) * 100)}% of the way from ${STOPS[from].name} to ${STOPS[from + 1].name}.`;
 }
 
-const fileName = (load) => (Number.isInteger(load) ? STOPS[load].name.toLowerCase().replaceAll(" ", "-") : `load-${load}`);
+const fileName = (load) => stopAt(load)?.name.toLowerCase() ?? `load-${load}`;
 
 const onPhone = matchMedia("(pointer: coarse)").matches;
 
@@ -243,7 +245,7 @@ export default function App() {
     setElapsed(0);
     try {
       const blob = await renderer.current.record(setElapsed, (share) => { setElapsed(null); setSaving(Math.floor(share * 100) / 100); });
-      if (blob) deliver(blob, `dopamine-${recorded.current.live ? "live" : settings.auto ? "stack" : fileName(load)}.${blob.type.split("/")[1]}`);
+      if (blob) deliver(blob, `dopamine-${recorded.current.live ? "live" : settings.auto ? "all" : fileName(load)}.${blob.type.split("/")[1]}`);
     } finally {
       awake?.release();
       recorded.current = null;
@@ -303,13 +305,15 @@ export default function App() {
           )}
 
           <section className="load">
-            <input id="load" type="range" min="0" max={STOPS.length - 1} step="0.01" value={load} aria-label="Dopamine load"
+            <input id="load" type="range" min="0" max="1" step="0.01" value={load} aria-label="Dopamine load"
               aria-valuetext={describeLoad(load)} onChange={(e) => { stopGlide(); setLoad(+e.target.value); }} />
             <div className="stops">
-              <button aria-pressed={!settings.auto && (goal ?? load) === 0} title={STOPS[0].note} onClick={() => glideTo(0)}>{STOPS[0].name}</button>
-              <button aria-pressed={settings.auto} onClick={startAuto}
-                title={`Moves from ${STOPS[0].name} to ${STOPS[1].name} and back, once a loop`}>Stack</button>
-              <button aria-pressed={!settings.auto && (goal ?? load) === 1} title={STOPS[1].note} onClick={() => glideTo(1)}>{STOPS[1].name}</button>
+              {STOPS.map((stop, i) => (
+                <button key={stop.name} aria-pressed={!settings.auto && (goal ?? load) === loadOf(i)} title={stop.note} onClick={() => glideTo(loadOf(i))}>{stop.name}</button>
+              ))}
+              <IconButton name={`Drift from ${STOPS[0].name} to ${STOPS.at(-1).name} and back`} pressed={settings.auto} onClick={startAuto}>
+                <path d="M3 7a5 5 0 0 1 8.6-2.6L13 6M13 2.8V6H9.8M13 9a5 5 0 0 1-8.6 2.6L3 10M3 13.2V10h3.2" />
+              </IconButton>
             </div>
           </section>
 

@@ -1,5 +1,7 @@
-// The two ends of the dopamine load slider: regulated, one slow rise that settles,
-// and fried, traced from the concept chart. Everything between is a blend of them.
+// The dopamine load, 0..1, and its three stops. All of it is about cheap dopamine. Hit:
+// one extreme high, and the emptiness right after it. Stack: hit upon hit, each before
+// the last one has settled, each a little lower and with a deeper drop. Fried: the
+// burnout that leaves, traced from the concept chart. Everything between is a blend.
 // Time runs 0..1 over one loop and amplitude 1 is the top gridline. Spacing and
 // amplitude are artistic choices, not experimental values.
 //
@@ -101,21 +103,25 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 // `layersAt` returns the strength of each layer, 0..1, along the graph.
 export const STATES = {
-  regulated: {
-    number: "01", name: "Hit", note: "Highs and lows, with room to settle in between.",
-    // Highs of different heights, spaced out in time. Each is followed by a gentle low
-    // and then calm.
-    events: [
-      [0.1, 1, 0.07, 0.1, 0.18, 0.12, 0.3], [0.38, 0.5, 0.06, 0.09, 0.1, 0.1, 0.26],
-      [0.62, 0.8, 0.07, 0.1, 0.2, 0.12, 0.28], [0.86, 0.35, 0.05, 0.08, 0.08, 0.09, 0.24],
-    ],
+  hit: {
+    name: "Hit", note: "One extreme high, then straight into emptiness.",
+    events: [[0.13, 1, 0.07, 0.08, 0.62, 0.66, 0.45]],
     shape: swell,
-    motion: { round: 1, rings: 1, flow: 0.55 },
+    motion: { round: 1, rings: 1, flow: 0.5 },
     layersAt: () => layers(() => 0),
     colors: { bg: "#5f9e86", ink: "#0c1f18", paper: "#e9f5ee", accent: "#ffd9a0" },
   },
+  // Halfway in every way, so it looks like Hit breaking up into Fried
+  stack: {
+    name: "Stack", note: "Hit upon hit, with no time to recover in between.",
+    events: [1, 0.95, 0.88, 0.8, 0.7, 0.58].map((amp, i) => [0.09 + i * 0.155, amp, 0.055, 0.06, 0.16 + 0.06 * i, 0.13, 0.16]),
+    shape: swell,
+    motion: { round: 0.5, rings: 0.6, stack: 0.5, pile: 0.3, push: 0.39, cross: 0.5, flow: 0.55, speed: 1.5, fine: 0.22, chaos: 0.35, allover: 0.5 },
+    layersAt(t) { return layers((k) => (k < 5 ? 0.22 : 0.05) + 0.06 * mean(this.events.map((e) => hold(e, t)))); },
+    colors: { bg: "#c99a4a", ink: "#1c1a16", paper: "#f3eee4", accent: "#f0a040" },
+  },
   fried: {
-    number: "02", name: "Fried", note: "The pile collapses in on itself, in every direction.",
+    name: "Fried", note: "Burnt out. Hardly a high left, and noise in every direction.",
     events: [0.705, 0.541, 0.415, 0.304, 0.232, 0.164, 0.121, 0.087, 0.063, 0.043]
       .map((amp, i) => [0.072 + i * 0.0944, amp, 0.0255, 0.0255, 0, 0.05, 0.05]),
     shape: parabola,
@@ -129,11 +135,14 @@ export const STOPS = Object.values(STATES);
 
 const lerp = (a, b, f) => a + (b - a) * f;
 
-// The two stops around a load, and how far it is from the first to the second.
+// The two stops around a load, and how far it is from the first to the second
 function between(load) {
-  const i = Math.min(STOPS.length - 2, Math.floor(load));
-  return [STOPS[i], STOPS[i + 1], load - i];
+  const at = load * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(at));
+  return [STOPS[i], STOPS[i + 1], at - i];
 }
+
+// The load a stop sits at
+export const loadOf = (i) => i / (STOPS.length - 1);
 
 // Turns one list of marks into another, each mark being [place, size, ...]. Marks
 // move into their nearest counterpart, in order. The ones left over in the longer
@@ -205,11 +214,11 @@ function layersAt(load, t) {
   return x.map((w, k) => lerp(w, y[k], f));
 }
 
-// The load when it drifts on its own: from regulated to fried and back once a loop,
-// resting a while at both ends
+// The load when it drifts on its own: from Hit through Stack to Fried and back once a
+// loop, resting a while at both ends
 export function driftAt(t) {
   const x = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
-  return smooth(0.06, 0.94, x) * (STOPS.length - 1);
+  return smooth(0.06, 0.94, x);
 }
 
 // [time, strength] of every stimulus that shows at this load
@@ -237,7 +246,7 @@ function outlineAt(load, side, complexity) {
   const [a, b, f] = between(load);
   const of = (stop) => (stop.motion.stack ? bandsFrom(stop, side, complexity) : []);
   const [x, y] = [of(a), of(b)];
-  // Regulated has no bands. The whole set grows in with the load.
+  // Hit has no bands. The whole set grows in with the load.
   const bands = x.length ? morph(x, y, f) : y;
   const visible = bands.filter(([, , half]) => half > 0);
   return (t) => bandAt(visible, t);
