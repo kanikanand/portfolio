@@ -380,13 +380,10 @@ void main() {
   float broad = heightAt(uBroad, uv + bend);
   float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
   // An image is too solid to show the rings of the pattern, so there the graph runs
-  // outwards through its forms as colour. A high fills them. The drop after it empties
-  // them, with a ring left in its wake. Their outline stays as it is. Fried is past
-  // feeling either.
+  // outwards through its forms as light and shade: brighter in a high, darker in the
+  // drop after it. They keep their own colours and outline. Fried is past feeling either.
   float graph = texture(uCurve, vec2(uPhase - away * (0.45 + 0.65 * away) * uFlow * uSpread, 0.1)).r;
   float feels = uImage ? 1.0 - smoothstep(0.5, 1.0, uLoad) : 0.0;
-  float wake = smoothstep(0.2, 0.25, -graph) * smoothstep(0.38, 0.33, -graph) * (1.0 - smoothstep(0.0, 0.3, uLoad));
-  float high = feels * max(0.0, graph), empty = feels * smoothstep(0.06, 0.2, -graph) * (1.0 - wake);
   // Wide swells that drift up and down through the image
   float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
              + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
@@ -395,13 +392,11 @@ void main() {
   // Regulated: one smooth wave runs outwards in near circles, under solid dark forms
   float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv));
   float dark = max(heightAt(uDark, uv), 0.9 * solid);
-  float inside = smoothstep(0.55, 0.95, dark), hollow = empty * inside;
   float ground = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) - 0.12 * heightAt(uLight, uv);
   // More outlines are for the forms of an image. The ground behind them keeps its own,
   // or they would run along the edge of the canvas too.
   if (uImage) ground /= max(1.0, uContours);
-  float calm = ground + 0.6 * dark * (1.0 - hollow) + 0.36 * high * inside;
-  height += inside * (0.22 * high - 0.4 * empty);
+  float calm = ground + 0.6 * dark;
 
   // The change starts in the middle and spreads outwards with a wavy front, so even
   // where the liquid is flat it crosses as moving lines, not all at once
@@ -411,5 +406,7 @@ void main() {
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;
   x = abs(mod(x + 1.0, 2.0) - 1.0);
-  outColor = vec4(ramp(x, load), 1.0);
+  vec3 c = ramp(x, load);
+  float shade = feels * smoothstep(0.55, 0.95, dark) * graph;
+  outColor = vec4(shade > 0.0 ? c * (1.0 + 0.24 * shade) + 0.035 * shade : c * (1.0 + 0.45 * shade), 1.0);
 }`;
