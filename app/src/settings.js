@@ -10,7 +10,7 @@ export const SLIDERS = {
     spread: ["Rings", 0.4, 2, 0.05, "Fits in more, tighter rings"],
     melt: ["Soft edges", 0, 1, 0.01, "From crisp pixels to soft liquid"],
     contours: ["Outlines", 0.4, 3, 0.05, "More colour lines around shapes"],
-    land: ["Waves", 0, 2, 0.05, "Makes edges wavy, mostly in Hit"],
+    land: ["Waves", 0, 2, 0.05, "Bigger light and dark areas"],
   },
   Grid: {
     cols: ["Columns", 2, 14, 0.5],
@@ -30,8 +30,8 @@ export const loopSeconds = (s) => LOOP / s.speed;
 
 // In the order the liquid runs through them, from its surface to its depth
 export const COLORS = {
-  ink: "Backdrop", warm: "Backdrop detail", paper: "Halo", accent: "Outline",
-  soft: "Shallow pool", bg: "Deep pool", spark: "Pool detail",
+  ink: "Background", warm: "Background detail", paper: "Halo", accent: "Outline",
+  soft: "Shape edge", bg: "Shape", spark: "Shape detail",
 };
 
 const palette = (ink, warm, paper, accent, soft, bg, spark) => ({ ink, warm, paper, accent, soft, bg, spark });
@@ -49,23 +49,8 @@ export const PALETTES = {
 // outline stays. Doing it twice brings the original back.
 export const inverted = (c) => ({ ink: c.bg, warm: c.spark, paper: c.soft, accent: c.accent, soft: c.paper, bg: c.ink, spark: c.warm });
 
-// Which colour each region gets when a sketch uses fewer than seven, in the order of
-// COLORS. Backdrop, outline and deep pools are kept apart for as long as possible.
-const LAYOUTS = {
-  2: [0, 1, 0, 0, 1, 1, 0], 3: [0, 1, 0, 1, 2, 2, 1], 4: [0, 1, 1, 2, 3, 3, 2],
-  5: [0, 1, 1, 2, 3, 4, 2], 6: [0, 1, 2, 3, 4, 5, 5], 7: [0, 1, 2, 3, 4, 5, 6],
-};
-export const FEWEST = 2;
-
 // The different colours in use, in order
 export const coloursOf = (s) => [...new Set(Object.keys(COLORS).map((k) => s[k]))];
-// Puts a list of colours in place of the ones in use, each where the old one was
-export const recolour = (s, list) => {
-  const old = coloursOf(s);
-  return Object.fromEntries(Object.keys(COLORS).map((k) => [k, list[old.indexOf(s[k])]]));
-};
-// Spreads a list of two to seven colours over all regions
-export const layOut = (list) => Object.fromEntries(Object.keys(COLORS).map((k, i) => [k, list[LAYOUTS[list.length][i]]]));
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const apart = (a, b) => Math.hypot(...channels(a).map((v, i) => v - channels(b)[i]));

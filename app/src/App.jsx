@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createRenderer, videoType } from "./renderer.js";
-import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, coloursOf, fromHash, inverted, recolour, shuffleAll, shuffleShades, toHash } from "./settings.js";
+import { CANVAS, COLORS, PALETTES, SLIDERS, SPEED, coloursOf, fromHash, inverted, shuffleAll, shuffleShades, toHash } from "./settings.js";
 import { STOPS } from "./states.js";
-import ColorField from "./ColorField.jsx";
-import Swatches from "./Swatches.jsx";
+import ColorList from "./ColorList.jsx";
 import lettering from "./lettering.svg?raw";
 import SaveSheet, { OPEN_ELSEWHERE, viewerBlocksFiles } from "./SaveSheet.jsx";
 import Timeline from "./Timeline.jsx";
@@ -89,7 +88,6 @@ export default function App() {
   const [saving, setSaving] = useState(null);         // 0..1 while the video is drawn
   const [openEnded, setOpenEnded] = useState(false);  // whether that goes on past one loop
   const [message, setMessage] = useState("");
-  const [showCodes, setShowCodes] = useState(false);
   const [saved, setSaved] = useState(null);           // a finished file, on phones
 
   const [drift, setDrift] = useState(0);              // the load on screen while it drifts
@@ -291,9 +289,6 @@ export default function App() {
                 onClick={() => setSettings((s) => ({ ...s, ...inverted(s), invert: !s.invert }))}>
                 <circle cx="8" cy="8" r="5.8" /><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor" />
               </IconButton>
-              <IconButton name="Hex codes" pressed={showCodes} onClick={() => setShowCodes(!showCodes)}>
-                <path d="M6.5 2.5l-1.5 11M11 2.5l-1.5 11M3 5.8h10.5M2.5 10.2H13" />
-              </IconButton>
             </div>
             <div className="palettes">
               {Object.entries(PALETTES).map(([name, plain]) => {
@@ -308,23 +303,14 @@ export default function App() {
                 );
               })}
             </div>
-            <Swatches colors={settings} onChange={(colors) => setSettings((s) => ({ ...s, ...colors }))} />
-            {showCodes && (
-              <div className="codes">
-                {coloursOf(settings).map((value, i, list) => (
-                  <ColorField key={i} label={COLORS[Object.keys(COLORS).find((k) => settings[k] === value)]} value={value}
-                    onChange={(v) => setSettings((s) => ({ ...s, ...recolour(s, list.with(i, v)) }))} />
-                ))}
-              </div>
-            )}
+            <ColorList colors={settings} onChange={(colors) => setSettings((s) => ({ ...s, ...colors }))} />
           </section>
 
           {Object.entries(SLIDERS).map(([group, sliders]) => {
             // Bands and the core belong to the pattern, so an image has none
             const shown = Object.entries(sliders).filter(([key]) => !(media && (key === "bands" || key === "core")));
             return (
-              // Takes its share of any spare height, by how many rows it has
-              <section key={group} className="group" style={{ "--rows-1": shown.length, "--rows-2": Math.ceil(shown.length / 2), "--rows-3": Math.ceil(shown.length / 3) }}>
+              <section key={group}>
                 <h2>{group}{group === "Effect" && hint && <span className="hint">{hint}</span>}</h2>
                 <div className="sliders">
                   {shown.map(([key, spec]) => <Slider key={key} id={key} spec={spec} value={settings[key]} onChange={set} onHint={setHint} />)}

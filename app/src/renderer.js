@@ -144,6 +144,7 @@ export function createRenderer(canvas, getState, onPhase) {
     gl.useProgram(acid);
     ["uDark", "uLight", "uBroad", "uFused"].forEach((name, i) => gl.uniform1i(acidLoc(name), 2 + i));
     gl.uniform2f(acidLoc("uRes"), width, height);
+    gl.uniform1i(acidLoc("uImage"), media ? 1 : 0);
     gl.uniform1f(acidLoc("uPhase"), phase);
     gl.uniform1f(acidLoc("uContours"), settings.contours);
     gl.uniform1f(acidLoc("uLand"), settings.land);

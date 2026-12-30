@@ -328,6 +328,7 @@ precision highp sampler2D;
 uniform sampler2D uDark, uLight, uBroad;   // blurred forms
 uniform vec2 uRes;
 uniform sampler2D uFused;            // dark forms, blurred as for fusing
+uniform bool uImage;
 uniform float uContours, uLand, uLoad, uPhase;
 uniform vec3 uBg, uInk, uPaper, uAccent, uSoft, uWarm, uSpark;
 out vec4 outColor;
@@ -372,29 +373,28 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes, p = uv * 2.0 - 1.0;
   // The landscape bends slowly. Whole turns, so the loop still joins.
   float t = uPhase * TAU;
-  float away = length(p * vec2(1.0, uRes.y / uRes.x)) + 0.05 * sin(p.x * 1.7 + p.y * 1.3 + t);
-  // The change starts in the middle and spreads outwards with a wavy front, so even
-  // where the liquid is flat it crosses as moving lines, not all at once
-  float reach = 0.62 * away + 0.1 * sin(atan(p.y, p.x) * 3.0 + away * 4.0 - t) * smoothstep(0.0, 0.5, away) + 0.04 * sin(p.y * 9.0 + t);
-  float load = smoothstep(0.0, 1.0, clamp(uLoad * 1.7 - 0.7 * clamp(reach, 0.0, 1.0), 0.0, 1.0));
-  // Waves belong to the calm end: there they run round every form and bend its edge.
-  // Fried has its own detail, so they die down on the way.
-  float turn = atan(p.y, p.x), calmness = 1.0 - load;
-  float wave = sin(turn * 9.0 + away * 7.0 - t) + 0.5 * sin(turn * 5.0 - away * 11.0 - t);
-  uv += normalize(p + 1e-5) * 0.009 * uLand * uLand * calmness * calmness * wave * smoothstep(0.05, 0.8, away);
   vec2 bend = 0.035 * vec2(sin(p.y * 4.1 + t) + 0.6 * sin(p.y * 9.3 - t), sin(p.x * 3.7 - t) + 0.7 * sin(p.x * 8.1 + t));
   float broad = heightAt(uBroad, uv + bend);
   float form = heightAt(uDark, uv) - 0.5 * heightAt(uLight, uv);
   // Wide swells that drift up and down through the image
   float land = sin(p.y * 3.4 + 0.9 * sin(p.x * 1.9 + t) + 0.35 * sin(p.x * 5.3 - t) + t)
              + 0.45 * sin(p.y * 1.7 - p.x * 1.3 - t);
-  float height = 0.42 + uLand * 0.12 * land + 0.5 * (broad - 0.45) + 0.3 * form;
+  float height = 0.42 + uLand * 0.24 * land + 0.5 * (broad - 0.45) + 0.3 * form;
 
   // Regulated: one smooth wave runs outwards in near circles, under solid dark forms
   float solid = smoothstep(0.4, 0.56, heightAt(uFused, uv));
   float dark = max(heightAt(uDark, uv), 0.9 * solid);
-  float calm = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) + 0.6 * dark - 0.12 * heightAt(uLight, uv);
+  float away = length(p * vec2(1.0, uRes.y / uRes.x)) + 0.05 * sin(p.x * 1.7 + p.y * 1.3 + t);
+  float ground = 0.27 + uLand * 0.1 * sin(away * 5.0 - t) * (1.0 - dark) - 0.12 * heightAt(uLight, uv);
+  // More outlines are for the forms of an image. The ground behind them keeps its own,
+  // or they would run along the edge of the canvas too.
+  if (uImage) ground /= max(1.0, uContours);
+  float calm = ground + 0.6 * dark;
 
+  // The change starts in the middle and spreads outwards with a wavy front, so even
+  // where the liquid is flat it crosses as moving lines, not all at once
+  float reach = 0.62 * away + 0.1 * sin(atan(p.y, p.x) * 3.0 + away * 4.0 - t) * smoothstep(0.0, 0.5, away) + 0.04 * sin(p.y * 9.0 + t);
+  float load = smoothstep(0.0, 1.0, clamp(uLoad * 1.7 - 0.7 * clamp(reach, 0.0, 1.0), 0.0, 1.0));
   height = mix(calm, height, load);
   // Contours above 1 fold the ramp back on itself, for more lines
   float x = height * uContours;

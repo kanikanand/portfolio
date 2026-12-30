@@ -20,7 +20,7 @@ canvas {
 header { display: flex; gap: 6px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 h1 { margin-right: auto; font-size: 15px; font-weight: 600; }
 h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
-fieldset { border: 0; padding: 10px 14px; min-width: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+fieldset { border: 0; padding: 10px 14px; min-width: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 section, .file { flex-shrink: 0; }
 
 button, .upload {
@@ -48,39 +48,35 @@ input[type="range"] { width: 100%; min-width: 0; height: 18px; margin: 0; displa
 .timeline .tick { stroke: var(--muted); stroke-width: 2.5; }
 
 .hint { float: right; font-weight: 400; }
-/* These two spread out to fill the window. The taller it is, the fewer and wider
-   the sliders in a row. */
-.group { display: flex; flex-direction: column; flex-grow: var(--rows-3); }
-.sliders { flex: 1; align-items: center; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; margin-top: 3px; font-size: 12px; }
-.time .slider { grid-template-columns: auto 1fr 38px; gap: 10px; align-items: center; margin-top: 2px; }
-.time .slider input { grid-row: 1; grid-column: 2; }
-.slider { display: grid; grid-template-columns: 1fr auto; }
-.slider input { grid-row: 2; grid-column: 1 / -1; }
+/* One control per line: name, slider, value */
+.sliders { display: grid; margin-top: 2px; font-size: 12px; }
+.slider { display: grid; grid-template-columns: 74px 1fr 32px; gap: 8px; align-items: center; min-height: 20px; }
 output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 
 .heading { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .heading h2 { margin-right: auto; }
 .icon { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; }
 .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.palettes button { display: grid; gap: 4px; padding: 5px 4px; font-size: 12px; min-width: 0; }
+.palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.palettes button { display: grid; gap: 3px; padding: 3px 4px; font-size: 11px; line-height: 1.2; min-width: 0; }
 .chip { display: flex; }
-.chip i { flex: 1; height: 12px; }
-.swatches { position: relative; display: flex; margin-top: 8px; }
-.swatch { flex: 1; min-width: 0; }
-.swatches button { width: 100%; height: 20px; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; }
-.swatches button:hover { color: var(--text); }
-.swatches .back { width: 26px; height: 32px; font-size: 18px; }
-/* Sideways drags reorder, up and down still scrolls the panel */
-.swatches input { display: block; width: 100%; height: 32px; padding: 0; border: 0; border-radius: 0; background: none; cursor: grab; touch-action: pan-y; }
-.swatches input::-webkit-color-swatch-wrapper { padding: 0; }
-.swatches input::-webkit-color-swatch { border: 0; border-radius: 0; }
-.swatches input::-moz-color-swatch { border: 0; border-radius: 0; }
-.swatches .held { position: relative; z-index: 1; }
-.swatches .held input { cursor: grabbing; outline: 2px solid var(--text); }
-.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 6px; }
-.code { display: grid; gap: 2px; }
-.code input { width: 100%; height: 26px; padding: 0 6px; background: none; border: 1px solid var(--line); border-radius: 6px; font-family: ui-monospace, monospace; }
+.chip i { flex: 1; height: 8px; }
+
+.colors { position: relative; list-style: none; padding: 0; margin-top: 6px; font-size: 12px; }
+.colors li { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 21px; }
+.colour { display: grid; grid-template-columns: 44px 62px 24px; gap: 8px; align-items: center; height: 100%; }
+.held .colour { position: relative; z-index: 1; background: var(--line); }
+.colour input { width: 100%; padding: 0; border: 0; border-radius: 0; background: none; }
+.colour input[type="color"] { height: 100%; cursor: pointer; }
+.colour input::-webkit-color-swatch-wrapper { padding: 0; }
+.colour input::-webkit-color-swatch { border: 0; border-radius: 0; }
+.colour input::-moz-color-swatch { border: 0; border-radius: 0; }
+.colour input[type="text"] { color: var(--muted); font: 11px ui-monospace, monospace; }
+.colour input[type="text"]:focus { color: var(--text); }
+.grip { display: grid; place-items: center; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; color: var(--muted); cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
+.grip:hover { color: var(--text); }
+.grip svg { width: 14px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-top: 1px solid var(--line); }
 footer button { flex: 1 1 auto; padding-inline: 6px; }
@@ -88,27 +84,18 @@ footer button { flex: 1 1 auto; padding-inline: 6px; }
 footer p { flex-basis: 100%; color: var(--muted); }
 footer p:empty { position: absolute; }
 
-@media (min-height: 860px) {
-  .group { flex-grow: var(--rows-2); }
-  .sliders { grid-template-columns: 1fr 1fr; font-size: 13px; }
-}
-@media (min-height: 1160px) {
-  .group { flex-grow: var(--rows-1); }
-  .sliders { grid-template-columns: 1fr; }
-}
-
 /* Fingers need more room than a mouse */
 @media (pointer: coarse) {
   button, .upload { min-height: 40px; }
   .icon { width: 44px; }
-  .group { flex-grow: var(--rows-2); }
-  .sliders { grid-template-columns: 1fr 1fr; font-size: 13px; }
+  .sliders { font-size: 13px; }
+  .slider { min-height: 32px; grid-template-columns: 84px 1fr 34px; }
   .upload, .palettes button { display: grid; align-content: center; }
   input[type="range"] { height: 30px; }
-  .swatches input, .swatches .back { height: 40px; }
-  .swatches button { height: 32px; font-size: 18px; }
-  .swatches .back { width: 40px; }
-  .code input { height: 36px; }
+  .colors li { height: 36px; font-size: 13px; }
+  .colour { grid-template-columns: 56px 76px 44px; }
+  .colour input[type="text"] { font-size: 13px; }
+  .colors .grip { min-height: 0; }
 }
 
 /* Canvas on top. The header and footer stay in reach while the rest scrolls. */
