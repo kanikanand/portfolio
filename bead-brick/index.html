@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighter bead pattern</title>
+<meta name="claude:search" content="Peyote stitch pattern maker for beaded lighter covers. Open a picture, choose a fixed set of bead colours, and it becomes a staggered bead chart with a rotating lighter preview, bead counts and row-by-row stringing instructions. Purple stage, yellow accents. Also known as a bead pattern generator or bead graph maker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1220);--ink:light-dark(#21142a,#f4ecf7);--soft:light-dark(#66566f,#bba9c5);--line:light-dark(#d9cfde,#46354f);--field:light-dark(#f5f0f7,#291c30);--plum:#55306b;--sun:#ffd21f;--act:light-dark(#55306b,#ffd21f);--onact:light-dark(#fff,#21142a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.05;margin:0;font-weight:700}
+h2{font-size:21px;line-height:1.2;margin:0 0 12px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button,.file{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,.file:hover{border-color:var(--act)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],.main{background:var(--act);color:var(--onact);border-color:var(--act)}
+:focus-visible,.file:focus-within{outline:3px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
+select,input[type=number],input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+input[type=range]{width:100%;height:32px;accent-color:var(--act);margin:0}
+canvas{display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:14px;color:var(--soft)}
+header{background:var(--plum);color:#fff;padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+header button,header .file{background:transparent;border-color:#a98abb;color:#fff}
+header .file{background:var(--sun);border-color:var(--sun);color:#21142a}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{background:var(--plum);color:#fff;padding:0 20px 18px;text-align:center}
+#lighter{width:100%;height:330px;touch-action:pan-y;cursor:grab}
+#stage input{accent-color:var(--sun);max-width:280px}
+#work{padding:18px 16px}
+#tools{margin-bottom:12px}
+#tools button{padding:0 12px}
+#chartbox{overflow-x:auto}
+#chart{margin:auto;cursor:pointer}
+#inks{margin-bottom:10px}
+.ink{width:44px;padding:0;font-weight:700}
+#inks .ink[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+#now{background:var(--field);border-radius:14px;padding:16px;margin-top:14px}
+#now h2{margin:0}
+#steps{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;list-style:none}
+#steps li{display:flex;align-items:center;gap:6px;border-radius:10px;padding:5px 12px;font-size:20px;font-weight:700;border:1px solid var(--line)}
+#side{padding:18px 16px;display:grid;gap:30px;align-content:start}
+label{display:block;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+#crop{width:100%;height:250px;background:var(--field);border-radius:12px;touch-action:none;cursor:move;margin-bottom:10px}
+.pal{display:grid;grid-template-columns:44px 44px minmax(0,1fr) auto 44px;gap:6px;align-items:center;margin-bottom:6px}
+.pal input[type=color]{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.pal input[type=checkbox]{width:22px;height:22px;margin:auto;accent-color:var(--act)}
+.pal output{font-variant-numeric:tabular-nums;font-size:15px;text-align:right;min-width:32px}
+.pal button{padding:0;width:44px}
+#words{background:var(--field);padding:28px 16px}
+#words>div{max-width:1240px;margin:auto}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:2px 28px;margin:14px 0 0;padding:0;list-style:none}
+#list button{width:100%;height:100%;justify-content:flex-start;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;padding:8px 4px;font-size:15px;gap:12px}
+#list b{flex:0 0 62px}
+#list [aria-current=true]{background:var(--sun);color:#21142a}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#21142a;color:#fff;border:1px solid #a98abb;padding:12px 18px;border-radius:12px;max-width:90vw;z-index:9}
+body.drop{outline:6px solid var(--sun);outline-offset:-6px}
+@media(min-width:660px){
+ main{grid-template-columns:minmax(210px,.6fr) minmax(0,1fr)}
+ #lighter{height:480px}
+ #side{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+}
+@media(min-width:1080px){
+ main{grid-template-columns:minmax(230px,.75fr) minmax(0,1.35fr) 370px}
+ #side{grid-column:auto;grid-template-columns:minmax(0,1fr);border:0;border-left:1px solid var(--line)}
+ #lighter{height:560px}
+ #stage>div{position:sticky;top:0}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Lighter bead pattern</h1>
+ <div class="row">
+  <label class="file"><input type="file" id="file" accept="image/*">Open a picture</label>
+  <span id="samples" class="row"></span>
+ </div>
+</header>
+<main>
+ <section id="stage" aria-label="Preview on the lighter"><div>
+  <canvas id="lighter" role="img" aria-label="Lighter wearing the beaded cover"></canvas>
+  <label for="turn">Turn the lighter</label><input type="range" id="turn" min="-180" max="180" value="-14">
+  <p id="size"></p>
+ </div></section>
+
+ <section id="work" aria-label="Bead chart">
+  <div id="tools" class="row">
+   <button data-tool="follow">Follow rows</button><button data-tool="paint">Paint</button><button data-tool="fill">Fill</button>
+   <button id="undo">Undo</button><button id="redo">Redo</button>
+   <button id="letters">Letters</button><button id="big">Larger</button>
+   <button id="unedit" hidden></button>
+  </div>
+  <div id="inks" class="row" hidden></div>
+  <div id="chartbox"><canvas id="chart" role="img" aria-label="Peyote bead chart. The rows are written out in full below."></canvas></div>
+  <div id="now">
+   <div class="row" style="justify-content:space-between"><h2 id="nowt" aria-live="polite"></h2>
+   <span class="row"><button id="prev">Back</button><button id="next" class="main">Next row</button></span></div>
+   <ol id="steps"></ol><p id="how" class="note"></p>
+  </div>
+ </section>
+
+ <div id="side">
+  <section><h2>Picture</h2>
+   <canvas id="crop" role="img" aria-label="Part of the picture used for the pattern. Drag to move it."></canvas>
+   <div class="row" style="margin-bottom:10px"><button id="cover">Fill the area</button><button id="contain">Show it all</button></div>
+   <div class="two">
+    <label>Zoom<input type="range" id="zoom" min="0.2" max="5" step="0.01"></label>
+    <label>Rotate<input type="range" id="rot" min="-180" max="180" step="1"></label>
+    <label>Brightness<input type="range" id="bri" min="-0.4" max="0.4" step="0.01"></label>
+    <label>Contrast<input type="range" id="con" min="0.4" max="2.5" step="0.01"></label>
+    <label>Colour strength<input type="range" id="sat" min="0" max="2.5" step="0.01"></label>
+    <label>Tidy stray beads<input type="range" id="tidy" min="0" max="3" step="1"></label>
+    <label>Style<select id="style"><option value="vote">Flat shapes</option><option value="mean">Blended</option><option value="dither">Speckled shading</option></select></label>
+    <label>Match beads by<select id="match"><option value="colour">Colour</option><option value="tone">Light and dark</option></select></label>
+    <label>Place it on<select id="place"><option value="both">Front and back</option><option value="front">Front only</option><option value="wrap">All the way round</option></select></label>
+    <label>Background bead<select id="bgc"></select></label>
+   </div>
+  </section>
+  <section><h2>My bead colours</h2>
+   <div id="pals"></div>
+   <div class="row" style="margin-top:10px"><select id="add" aria-label="Add a bead colour" style="flex:1 1 150px;width:auto"></select>
+   <button id="suggest">Take colours from picture</button></div>
+   <p class="note" style="margin-top:8px">Untick a colour to leave it out. The number is how many beads you need; pick up about 10% extra.</p>
+  </section>
+  <section><h2>Cover size</h2>
+   <div class="two">
+    <label>Beads around<input type="number" id="n" min="6" max="80"></label>
+    <label>Rows<input type="number" id="r" min="4" max="120"></label>
+    <label>Made as<select id="shape"><option value="tube">Tube</option><option value="flat">Flat strip</option></select></label>
+    <label>Bead size<select id="bead"><option value="8">Round 8/0</option><option value="11">Round 11/0</option><option value="d">Delica 11/0</option><option value="6">Round 6/0</option></select></label>
+    <label>Start from<select id="from"><option value="bottom">Bottom edge</option><option value="top">Top edge</option></select></label>
+    <label>Stitch towards<select id="dir"><option value="r">Right</option><option value="l">Left</option></select></label>
+   </div>
+   <p class="note" id="sizenote" style="margin-top:10px"></p>
+  </section>
+ </div>
+</main>
+<section id="words"><div>
+ <div class="row" style="justify-content:space-between"><h2 style="margin:0">Every row in stitching order</h2>
+ <span class="row"><button id="copy">Copy rows</button><button id="png" class="main">Save chart image</button></span></div>
+ <ol id="list"></ol>
+</div></section>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), KEY='bead-brick-v1';
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const BEADS={8:[2.3,2.9],11:[1.6,2.2],d:[1.35,1.65],6:[3,4]}; // approx. mm along the hole, mm across
+const SHOP=[['Silver-lined yellow','#e3c414'],['Amethyst','#6b3f8c'],['Cream','#f6ecd2'],['Lighter red','#c81f2d'],['Black','#17141a'],['Leaf green','#3f8a3a'],['White','#ffffff'],['Orange','#f07b1d'],['Pink','#f08db0'],['Hot pink','#dd2f7c'],['Sky blue','#6db9e8'],['Cobalt','#2348b0'],['Navy','#1a2348'],['Turquoise','#1fa7a3'],['Mint','#a8dcc0'],['Olive','#77752a'],['Topaz','#b8772a'],['Brown','#5d3721'],['Peach','#f5bd98'],['Lilac','#b79ad6'],['Silver','#b4b6bb'],['Grey','#6c6c74'],['Gold','#b9923d'],['Burgundy','#6d1426']];
+const DEF={src:'Cherries',zoom:1,rot:0,x:0,y:0,bri:0,con:1,sat:1,tidy:1,style:'vote',match:'colour',place:'both',bg:1,n:26,r:40,shape:'tube',bead:'8',from:'bottom',dir:'r',
+ pal:SHOP.slice(0,6).map(([name,hex],i)=>({id:i+1,name,hex,on:true})),edits:{}};
+let S=structuredClone(DEF), ui={tool:'follow',letters:false,big:false,cur:2,ink:4,turn:-14};
+let G=[], past=[], future=[], last='';
+const pics={}; // decoded pictures and their data URLs, by source name
+
+/* ---------- colour ---------- */
+const lin=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+const LUT=Array.from({length:256},(_,i)=>lin(i));
+const lab=(r,g,b)=>{ // OKLab from linear rgb
+ const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+ return[.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const hexLab=h=>lab(...rgb(h).map(v=>LUT[v]));
+const labHex=([L,a,b])=>{const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+ return'#'+[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s].map(v=>{v=Math.min(1,Math.max(0,v));v=v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055;return Math.round(v*255).toString(16).padStart(2,'0')}).join('')};
+const d2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2;
+const shade=(h,k)=>{const t=k<0?0:255;return`rgb(${rgb(h).map(v=>Math.round(v+(t-v)*Math.abs(k))).join()})`};
+const dark=h=>hexLab(h)[0]<.62;
+const pal=id=>S.pal.find(p=>p.id===id)||S.pal[0];
+const letter=p=>String.fromCharCode(65+S.pal.indexOf(p));
+
+/* ---------- peyote geometry ----------
+   p = position along the starting strand, c = chart column. Rows 1 and 2 are strung together.
+   A row sits half a bead above the one before it. */
+const colOf=(p,s=S)=>s.dir==='l'?s.n-1-p:p;
+const par=(r,s=S)=>s.shape==='flat'&&s.n%2?(r+1)%2:r%2;   // parity of p in row r
+const has=(r,c)=>r>=1&&r<=S.r&&colOf(c)%2===par(r);
+function order(r){                                         // columns of row r, in stitching order
+ const out=[];
+ if(S.shape==='tube'&&S.n%2===0){                          // each round starts one bead further on (step-up drift)
+  const a=r<3?par(r):(r-2)%S.n;
+  for(let i=0;i<S.n/2;i++)out.push((a+2*i)%S.n);
+ }else{
+  for(let p=par(r);p<S.n;p+=2)out.push(p);
+  if(S.shape==='flat'&&r%2&&r>1)out.reverse();
+ }
+ return out.map(p=>colOf(p));
+}
+const strand=()=>Array.from({length:S.n},(_,p)=>[p%2===par(1)?1:2,colOf(p)]);
+const rowCells=r=>r<3?strand():order(r).map(c=>[r,c]);
+const levels=()=>(S.r+1)/2;                                // height in beads
+const top=r=>S.from==='bottom'?levels()-1-(r-1)/2:(r-1)/2; // top of a bead, in beads
+function near(r,c){
+ return[[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1],[r-2,c],[r+2,c]].map(([a,b])=>[a,S.shape==='tube'?(b+S.n)%S.n:b])
+  .filter(([a,b])=>b>=0&&b<S.n&&has(a,b));
+}
+
+/* ---------- sample pictures ---------- */
+const SAMPLES={
+ Cherries(g){g.fillStyle='#e3c414';g.fillRect(0,0,600,1200);g.lineCap='round';g.strokeStyle='#3f8a3a';g.lineWidth=46;
+  g.beginPath();g.moveTo(170,800);g.quadraticCurveTo(190,480,390,300);g.moveTo(440,690);g.quadraticCurveTo(450,480,390,300);g.stroke();
+  g.fillStyle='#3f8a3a';g.beginPath();g.ellipse(230,250,170,80,.35,0,7);g.fill();
+  for(const[x,y]of[[170,890],[435,770]]){g.fillStyle='#c81f2d';g.beginPath();g.arc(x,y,135,0,7);g.fill();g.fillStyle='#f6ecd2';g.beginPath();g.ellipse(x-50,y-50,30,42,.5,0,7);g.fill()}},
+ Flame(g){g.fillStyle='#17141a';g.fillRect(0,0,600,1200);
+  for(const[k,f]of[[1,'#c81f2d'],[.68,'#e3c414'],[.36,'#f6ecd2']]){g.save();g.translate(300,1120);g.scale(k,k);g.fillStyle=f;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-330,-20,-300,-400,-150,-560);g.bezierCurveTo(-130,-440,-90,-420,-60,-440);g.bezierCurveTo(-90,-700,0,-900,80,-1040);g.bezierCurveTo(70,-760,300,-560,265,-280);g.bezierCurveTo(250,-60,120,0,0,0);g.fill();g.restore()}},
+ Daisies(g){g.fillStyle='#6b3f8c';g.fillRect(0,0,600,1200);
+  for(const[x,y]of[[300,220],[60,600],[540,600],[300,980]]){g.fillStyle='#f6ecd2';for(let i=0;i<6;i++){g.save();g.translate(x,y);g.rotate(i*Math.PI/3);g.beginPath();g.ellipse(0,-112,62,88,0,0,7);g.fill();g.restore()}g.fillStyle='#e3c414';g.beginPath();g.arc(x,y,68,0,7);g.fill()}},
+ Waves(g){const k=['#6b3f8c','#f6ecd2','#c81f2d','#e3c414'];for(let i=-3;i<14;i++){g.fillStyle=k[(i+8)%4];g.beginPath();g.moveTo(0,1400);for(let x=0;x<=600;x+=10)g.lineTo(x,i*110+90*Math.sin(x/600*2*Math.PI));g.lineTo(600,1400);g.fill()}}
+};
+function pic(src){
+ if(!pics[src]&&SAMPLES[src]){const c=el('canvas',{width:600,height:1200});SAMPLES[src](c.getContext('2d'));pics[src]={img:c,w:600,h:1200}}
+ return pics[src]||pic('Cherries');
+}
+
+/* ---------- picture to beads ---------- */
+const regionCols=()=>S.place==='wrap'?S.n:Math.ceil(S.n/2);
+function paintPic(g,w,h){ // draws the placed picture into a w by h area; zoom 1 fills it
+ const p=pic(S.src),a=S.rot*Math.PI/180,k=Math.max(w/p.w,h/p.h)*S.zoom;
+ g.save();g.translate(w/2+S.x*w,h/2+S.y*h);g.rotate(a);g.imageSmoothingQuality='high';g.drawImage(p.img,-p.w*k/2,-p.h*k/2,p.w*k,p.h*k);g.restore();
+}
+function regionPixels(){
+ const[bw,bh]=BEADS[S.bead],sw=8,sh=2*Math.round(4*bh/bw),w=regionCols()*sw,h=Math.round(levels()*sh);
+ const c=el('canvas',{width:w,height:h}),g=c.getContext('2d',{willReadFrequently:true});paintPic(g,w,h);
+ return{d:g.getImageData(0,0,w,h).data,w,h,sw,sh};
+}
+function adjust(L){ // brightness, contrast and colour strength, on an OKLab colour
+ return[(L[0]-.6)*S.con+.6+S.bri,L[1]*S.sat,L[2]*S.sat]}
+function build(){
+ const on=S.pal.filter(p=>p.on),cols=on.map(p=>hexLab(p.hex)),P=regionPixels(),rc=regionCols();
+ const cache=new Map(),labs=new Array(P.w*P.h);
+ for(let i=0;i<labs.length;i++){
+  if(P.d[i*4+3]<128)continue;
+  const r=P.d[i*4]&252,g=P.d[i*4+1]&252,b=P.d[i*4+2]&252,k=r<<16|g<<8|b;let v=cache.get(k);
+  if(!v){v=adjust(lab(LUT[r],LUT[g],LUT[b]));v.i=-1;cache.set(k,v)}labs[i]=v;
+ }
+ // tone matching: spread the picture's own light-dark range evenly across the beads
+ let lo=0,hi=1;const tone=on.map((_,i)=>i).sort((a,b)=>cols[a][0]-cols[b][0]);
+ if(S.match==='tone'){const Ls=labs.filter(Boolean).map(v=>v[0]).sort((a,b)=>a-b);if(Ls.length){lo=Ls[Ls.length*.02|0];hi=Ls[Math.min(Ls.length-1,Ls.length*.98|0)]}}
+ const step=v=>Math.min(.999,Math.max(0,(v-lo)/((hi-lo)||1)))*on.length;
+ const pick=v=>{if(S.match==='tone')return tone[Math.floor(step(v[0]))];let b=0,m=1e9;cols.forEach((q,i)=>{const e=d2(v,q);if(e<m){m=e;b=i}});return b};
+ const pickC=v=>v.i<0?(v.i=pick(v)):v.i;
+ G=Array.from({length:S.r+1},()=>ArrayNew(S.n));
+ const err={},rows=[];for(let r=1;r<=S.r;r++)rows.push(r);rows.sort((a,b)=>top(a)-top(b));
+ for(const r of rows)for(let c=0;c<S.n;c++){
+  if(!has(r,c))continue;
+  let x=c;if(S.place==='front'&&c>=rc){G[r][c]=S.bg;continue}if(S.place==='both')x=c%rc;
+  const x0=x*P.sw,y0=Math.round(top(r)*P.sh),votes=on.map(()=>0),sum=[0,0,0];let n=0;
+  for(let y=y0;y<Math.min(P.h,y0+P.sh);y++)for(let i=x0;i<x0+P.sw;i++){const v=labs[y*P.w+i];if(!v)continue;n++;if(S.style==='vote')votes[pickC(v)]++;else{sum[0]+=v[0];sum[1]+=v[1];sum[2]+=v[2]}}
+  if(n<P.sw*P.sh/2){G[r][c]=S.bg;continue}
+  if(S.style==='vote'){G[r][c]=on[votes.indexOf(Math.max(...votes))].id;continue}
+  const v=sum.map(q=>q/n);
+  if(S.style==='mean'){G[r][c]=on[pick(v)].id;continue}
+  const e=err[r+','+c];if(e)for(let i=0;i<3;i++)v[i]+=e[i];
+  const k=pick(v);G[r][c]=on[k].id;
+  const got=S.match==='tone'?[lo+(tone.indexOf(k)+.5)/on.length*(hi-lo),v[1],v[2]]:cols[k];
+  const dn=S.from==='bottom'?-1:1;
+  for(const[a,b,f]of[[r,c+2,.3],[r+dn,c-1,.25],[r+dn,c+1,.25],[r+2*dn,c,.1]]){const q=err[a+','+b]??=[0,0,0];for(let i=0;i<3;i++)q[i]+=(v[i]-got[i])*f}
+ }
+ if(S.tidy){ // recolour beads with too few neighbours of their own colour
+  const old=G.map(a=>a.slice());
+  for(let r=1;r<=S.r;r++)for(let c=0;c<S.n;c++)if(has(r,c)){
+   const m={};let same=0;for(const[a,b]of near(r,c)){const q=old[a][b];m[q]=(m[q]||0)+1;if(q===old[r][c])same++}
+   if(same<S.tidy){const[id,k]=Object.entries(m).sort((a,b)=>b[1]-a[1])[0]||[];if(k>same&&k>=3)G[r][c]=+id}}
+ }
+ for(const k in S.edits){const[r,c]=k.split(',').map(Number);if(has(r,c)&&S.pal.some(p=>p.id===S.edits[k]))G[r][c]=S.edits[k]}
+}
+function ArrayNew(n){return new Array(n).fill(0)}
+function suggest(k){ // k-means over the picture, in OKLab
+ const P=regionPixels(),pts=[];for(let i=0;i<P.w*P.h;i+=3)if(P.d[i*4+3]>127)pts.push(adjust(lab(LUT[P.d[i*4]],LUT[P.d[i*4+1]],LUT[P.d[i*4+2]])));
+ if(!pts.length)return[];
+ const mean=pts.reduce((a,p)=>a.map((v,i)=>v+p[i]/pts.length),[0,0,0]);
+ let cs=[pts.reduce((a,p)=>d2(p,mean)<d2(a,mean)?p:a)];
+ while(cs.length<k){let b=null,m=.0012;for(const p of pts){const e=Math.min(...cs.map(c=>d2(p,c)));if(e>m){m=e;b=p}}if(!b)break;cs.push(b)}
+ for(let t=0;t<14;t++){const a=cs.map(()=>[0,0,0,0]);for(const p of pts){let b=0,m=9;cs.forEach((c,i)=>{const e=d2(p,c);if(e<m){m=e;b=i}});for(let i=0;i<3;i++)a[b][i]+=p[i];a[b][3]++}cs=cs.map((c,i)=>a[i][3]?a[i].slice(0,3).map(v=>v/a[i][3]):c)}
+ return cs.map(labHex);
+}
+const near3=(p,q)=>(p[0]-q[0])**2+6*((p[1]-q[1])**2+(p[2]-q[2])**2); // hue counts for more than lightness in a name
+const nameFor=(hex,used)=>{const L=hexLab(hex),s=SHOP.map(q=>[near3(L,hexLab(q[1])),q[0]]).sort((a,b)=>a[0]-b[0]);return(s.find(q=>!used.includes(q[1]))||s[0])[1]};
+
+/* ---------- drawing ---------- */
+function fit(cv,w,h){const k=Math.min(3,devicePixelRatio||1);cv.width=Math.round(w*k);cv.height=Math.round(h*k);const g=cv.getContext('2d');g.scale(k,k);return g}
+function bead(g,x,y,w,h,hex,lit=0){
+ g.fillStyle=lit?shade(hex,lit):hex;g.beginPath();g.roundRect(x,y,w,h,Math.min(w*.3,h*.3));g.fill();
+ g.strokeStyle='rgba(20,10,25,.38)';g.lineWidth=.8;g.stroke();
+ if(w>4){g.fillStyle='rgba(255,255,255,.42)';g.beginPath();g.roundRect(x+w*.18,y+h*.16,w*.64,h*.13,h*.06);g.fill();g.fillStyle='rgba(20,10,25,.13)';g.beginPath();g.roundRect(x+w*.12,y+h*.74,w*.76,h*.16,h*.08);g.fill()}
+}
+let CH={};
+function drawChart(g,cw,o){ // o: letters, cur, ink colour, sun colour
+ const[bw,bh]=BEADS[S.bead],ch=cw*bh/bw,gx=34,gy=26,H=levels()*ch,W=S.n*cw;
+ g.font='500 13px Rubik,sans-serif';g.textBaseline='middle';
+ if(S.place!=='wrap'){g.fillStyle=o.ink;g.textAlign='center';const m=Math.ceil(S.n/2);g.fillText('Front',gx+m*cw/2,10);g.fillText('Back',gx+(m+S.n)/2*cw,10)}
+ for(let r=1;r<=S.r;r++){
+  const y=gy+top(r)*ch;
+  for(let c=0;c<S.n;c++)if(has(r,c)){const p=pal(G[r][c]);bead(g,gx+c*cw+.4,y+.4,cw-.8,ch-.8,p.hex);
+   if(o.letters){g.fillStyle=dark(p.hex)?'#fff':'#17101c';g.textAlign='center';g.font=`700 ${Math.min(14,cw*.72)}px Rubik,sans-serif`;g.fillText(letter(p),gx+(c+.5)*cw,y+ch*.54)}}
+  if(r===o.cur||r%4<2&&Math.abs(r-o.cur)!==2||ch>14){const L=r%2===1,me=r===o.cur;g.font=`${me?700:400} 13px Rubik,sans-serif`;g.fillStyle=o.ink;g.textAlign=L?'right':'left';g.fillText(r,L?gx-6:gx+W+6,y+ch/2)}
+ }
+ if(o.cur){const cells=rowCells(o.cur);for(const[r,c]of cells){g.strokeStyle=o.ink;g.lineWidth=3;g.beginPath();g.roundRect(gx+c*cw,gy+top(r)*ch,cw,ch,cw*.3);g.stroke();g.strokeStyle=o.sun;g.lineWidth=1.4;g.stroke()}
+  const[r,c]=cells[0];g.fillStyle=o.ink;g.beginPath();g.arc(gx+(c+.5)*cw,gy+(top(r)+.5)*ch,cw*.3,0,7);g.fill();g.fillStyle=o.sun;g.beginPath();g.arc(gx+(c+.5)*cw,gy+(top(r)+.5)*ch,cw*.19,0,7);g.fill()}
+ return{cw,ch,gx,gy,W:W+gx*2,H:H+gy+8};
+}
+const css=()=>getComputedStyle(document.body).color;
+function chart(){
+ const[bw,bh]=BEADS[S.bead],box=$('chartbox').clientWidth;let cw=Math.min(22,(box-68)/S.n);if(ui.big)cw=Math.max(24,cw*1.6);cw=Math.max(6,cw);
+ const w=S.n*cw+68,h=levels()*cw*bh/bw+34,cv=$('chart');cv.style.width=w+'px';cv.style.height=h+'px';
+ CH=drawChart(fit(cv,w,h),cw,{letters:ui.letters,cur:ui.tool==='follow'?ui.cur:0,ink:css(),sun:'#ffd21f'});
+ cv.style.touchAction=ui.tool==='paint'?'none':'auto';
+}
+function lighter(){ // stadium-shaped lighter; each bead is projected from its place on the outline
+ const cv=$('lighter'),w=cv.clientWidth,h=cv.clientHeight,g=fit(cv,w,h),[bw,bh]=BEADS[S.bead],t=ui.turn*Math.PI/180;
+ let A=6.2,B=6.2;const per0=4*A+2*Math.PI*B,wide=S.n*bw,f=S.shape==='tube'||wide>per0?wide/per0:1;A*=f;B*=f;const per=per0*f;
+ const Hs=levels()*bh,body=Math.max(62,Hs+2),hood=15,tot=body+hood,k=Math.min((h-46)/tot,(w-20)/(2*(A+B)+4)),X=w/2,Y=(h-tot*k)/2,yb=Y+hood*k;
+ const at=s=>{s=((s%per)+per)%per;const e=Math.PI*B; // s measured from the centre of the front
+  if(s<A)return[s,B,0,1];s-=A;if(s<e){const a=s/B;return[A+B*Math.sin(a),B*Math.cos(a),Math.sin(a),Math.cos(a)]}
+  s-=e;if(s<2*A)return[A-s,-B,0,-1];s-=2*A;if(s<e){const a=s/B;return[-A-B*Math.sin(a),-B*Math.cos(a),-Math.sin(a),-Math.cos(a)]}return[s-e-A,B,0,1]};
+ const cs=Math.cos(t),sn=Math.sin(t),pr=s=>{const[x,z,nx,nz]=at(s);return[X+(x*cs+z*sn)*k*1.07,-nx*sn+nz*cs,nx*cs+nz*sn]};
+ const hw=(A*Math.abs(cs)+B)*k*.96;
+ g.fillStyle='#3b1f4c';g.beginPath();g.ellipse(X+10,Y+tot*k+2,hw*1.15,9,0,0,7);g.fill();
+ const tube=(x0,x1,y,hh,rad,stops)=>{const q=g.createLinearGradient(X-hw,0,X+hw,0);stops.forEach(([a,b])=>q.addColorStop(a,b));g.fillStyle=q;g.beginPath();g.roundRect(x0,y,x1-x0,hh,rad);g.fill()};
+ // body, red thumb button, metal hood
+ tube(X-hw,X+hw,yb-1,body*k,[0,0,5,5],[[0,'#7d0f1c'],[.18,'#d8303c'],[.3,'#ff7b78'],[.4,'#d3222f'],[.8,'#b01524'],[1,'#6e0b17']]);
+ const split=Math.max(-hw,Math.min(hw,B*k*sn*1.05)),flip=cs<0,m0=flip?X-hw:X-split*-1,m1=flip?X-split:X+hw,b0=flip?X-split:X-hw,b1=flip?X+hw:X+split;
+ if(b1-b0>1)tube(b0,b1,Y+3,hood*k-3,[flip?0:9,flip?9:0,0,0],[[0,'#8a1220'],[.25,'#e0404a'],[.6,'#c01c2a'],[1,'#7d0f1c']]);
+ if(m1-m0>1)tube(m0,m1,Y,hood*k,[flip?9:3,flip?3:9,0,0],[[0,'#77777c'],[.3,'#eeeeec'],[.55,'#a5a5a6'],[.8,'#dcdcda'],[1,'#66666b']]);
+ // beads
+ const mid=(S.place==='wrap'?S.n/2:Math.ceil(S.n/2)/2),cells=[];
+ for(let c=0;c<S.n;c++){const a=pr((c-mid)*bw),b=pr((c+1-mid)*bw),n=pr((c+.5-mid)*bw);if(n[1]>.02&&b[0]>a[0])cells.push([c,a[0],b[0],n[1],n[2]])}
+ cells.sort((a,b)=>a[3]-b[3]);
+ for(const[c,x0,x1,z,nx]of cells)for(let r=1;r<=S.r;r++)if(has(r,c))bead(g,x0+.2,yb+top(r)*bh*k+.2,x1-x0-.4,bh*k-.4,pal(G[r][c]).hex,-.42*(1-z)-.1*Math.max(0,nx));
+}
+function crop(){
+ const cv=$('crop'),w=cv.clientWidth,h=cv.clientHeight,g=fit(cv,w,h),[bw,bh]=BEADS[S.bead],as=regionCols()*bw/(levels()*bh);
+ let H=h-24,W=H*as;if(W>w-24){W=w-24;H=W/as}const x=(w-W)/2,y=(h-H)/2;CROP=[W,H];
+ g.save();g.translate(x,y);g.globalAlpha=.22;paintPic(g,W,H);g.globalAlpha=1;g.beginPath();g.rect(0,0,W,H);g.clip();g.fillStyle=pal(S.bg).hex;g.fillRect(0,0,W,H);paintPic(g,W,H);g.restore();
+ g.strokeStyle='#21142a';g.lineWidth=4;g.strokeRect(x,y,W,H);g.strokeStyle='#ffd21f';g.lineWidth=2;g.strokeRect(x,y,W,H);
+}
+let CROP=[1,1];
+
+/* ---------- words ---------- */
+const runs=cells=>{const o=[];for(const[r,c]of cells){const id=G[r][c],l=o.at(-1);l&&l[0]===id?l[1]++:o.push([id,1])}return o};
+const rowNums=()=>[2,...Array.from({length:Math.max(0,S.r-2)},(_,i)=>i+3)];
+const rowName=r=>r===2?'Rows 1–2':'Row '+r;
+const text=r=>runs(rowCells(r)).map(([id,n])=>n+letter(pal(id))).join('  ');
+function how(r){
+ const odd=S.n%2;
+ if(r===2)return S.shape==='tube'?`String all ${S.n} beads in this order, tie them into a ring around the lighter, then pass through the first bead again. These beads become rows 1 and 2.`:`String all ${S.n} beads in this order. They become rows 1 and 2 when you add row 3 coming back the other way.`;
+ const base='Pick up one bead, skip one, go through the next raised bead. ';
+ if(S.shape==='tube')return odd?base+'Odd count makes a spiral, so there is no step-up: carry straight on into the next row.':base+`To finish, go through the first bead of row ${r-1}, then step up through the first bead of this row. The start moves one bead along each time; the dot on the chart marks it.`;
+ const way=r%2===(S.dir==='r'?1:0)?'Work right to left. ':'Work left to right. ';
+ return way+base+(odd&&r%2?'The last bead has no raised bead to go into: sew it down with the odd-count turn before the next row.':'Turn at the end.');
+}
+function now(){
+ const r=ui.cur,cells=rowCells(r);$('nowt').textContent=`${rowName(r)} of ${S.r}: ${cells.length} beads`;
+ $('steps').replaceChildren(...runs(cells).map(([id,n])=>{const p=pal(id),l=el('li',{title:p.name},n+' '+letter(p));l.style.background=p.hex;l.style.color=dark(p.hex)?'#fff':'#17101c';return l}));
+ $('how').textContent=how(r);$('prev').disabled=r<=2;$('next').disabled=r>=S.r;
+ for(const b of $('list').querySelectorAll('button'))b.setAttribute('aria-current',+b.dataset.r===r);
+}
+function words(){$('list').replaceChildren(...rowNums().map(r=>{const b=el('button',{},el('b',{},r===2?'1–2':String(r)),el('span',{},text(r)));b.dataset.r=r;return el('li',{},b)}))}
+
+/* ---------- controls ---------- */
+const CTRL={zoom:1,rot:1,bri:1,con:1,sat:1,tidy:1,style:0,match:0,place:0,shape:0,bead:0,from:0,dir:0};
+const LAYOUT=['n','shape','from','dir'];
+function counts(){const m={};for(let r=1;r<=S.r;r++)for(let c=0;c<S.n;c++)if(has(r,c))m[G[r][c]]=(m[G[r][c]]||0)+1;return m}
+function sync(){
+ for(const k in CTRL)if(document.activeElement!==$(k)||!CTRL[k])$(k).value=S[k];
+ $('n').value=S.n;$('r').value=S.r;$('turn').value=ui.turn;
+ $('bgc').replaceChildren(...S.pal.map(p=>el('option',{value:p.id,selected:p.id===S.bg},p.name)));
+ for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===ui.tool);
+ $('letters').setAttribute('aria-pressed',ui.letters);$('big').setAttribute('aria-pressed',ui.big);
+ $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+ const ne=Object.keys(S.edits).length;$('unedit').hidden=!ne;$('unedit').textContent=`Clear ${ne} hand edit${ne===1?'':'s'}`;
+ $('inks').hidden=ui.tool==='follow';if(!S.pal.some(p=>p.id===ui.ink))ui.ink=S.pal[0].id;
+ $('inks').replaceChildren(...S.pal.map(p=>{const b=el('button',{className:'ink',title:p.name,ariaLabel:'Use '+p.name},letter(p));b.style.background=p.hex;b.style.color=dark(p.hex)?'#fff':'#17101c';b.dataset.ink=p.id;b.setAttribute('aria-pressed',p.id===ui.ink);return b}));
+ const m=counts();
+ if(!$('pals').contains(document.activeElement)||$('pals').children.length!==S.pal.length)$('pals').replaceChildren(...S.pal.map(p=>{
+  const d=el('div',{className:'pal'},el('input',{type:'checkbox',checked:p.on,ariaLabel:'Use '+p.name}),el('input',{type:'color',value:p.hex,ariaLabel:'Colour of '+p.name}),el('input',{type:'text',value:p.name,maxLength:30,ariaLabel:'Bead name'}),el('output',{}),el('button',{title:'Remove '+p.name,ariaLabel:'Remove '+p.name},'×'));
+  d.dataset.id=p.id;return d}));
+ for(const d of $('pals').children){const p=pal(+d.dataset.id);d.querySelector('output').textContent=letter(p)+' '+(m[p.id]||0)}
+ const[bw,bh]=BEADS[S.bead],per=(S.n*bw/10).toFixed(1),tall=Math.round(levels()*bh);
+ $('size').textContent=`About ${tall} mm tall and ${per} cm around`;
+ $('sizenote').textContent=S.shape==='tube'?(S.n%2?`String ${S.n} beads to start. An odd count spirals, with no step-up.`:`String ${S.n} beads to start, then add ${S.n/2} in each row. Wrap the first ring round your lighter to check the fit.`):`String ${S.n} beads to start.`+(S.n%2?' Odd rows need the odd-count turn.':'')+' Stitch the two edges together around the lighter at the end'+(S.n%2?'; an even count zips up neatly.':'.');
+}
+const compact=()=>JSON.stringify(S);
+function store(){try{localStorage.setItem(KEY,JSON.stringify({S,ui,data:pics[S.src]?.url||null}))}catch{try{localStorage.setItem(KEY,JSON.stringify({S,ui}))}catch{}}}
+let raf=0;
+function draw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{chart();lighter();crop();now()})}
+function render(){ui.cur=Math.max(2,Math.min(S.r,ui.cur));build();sync();words();draw()}
+function commit(){const j=compact();if(j!==last){past.push(last);if(past.length>100)past.shift();future=[];last=j}render();store()}
+function hop(a,b){if(!a.length)return;b.push(last);last=a.pop();S=JSON.parse(last);document.activeElement?.blur?.();render();store()}
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4000)};
+function relayout(){if(Object.keys(S.edits).length){S.edits={};toast('Hand edits were cleared because the bead layout changed. Undo brings them back.')}}
+
+for(const k in CTRL){
+ $(k).addEventListener('input',e=>{S[k]=CTRL[k]?+e.target.value:e.target.value;if(CTRL[k])render()});
+ $(k).addEventListener('change',()=>{if(LAYOUT.includes(k))relayout();commit()});
+}
+$('bgc').onchange=e=>{S.bg=+e.target.value;commit()};
+for(const k of['n','r'])$(k).onchange=e=>{const v=Math.round(+e.target.value)||DEF[k];S[k]=Math.min(+e.target.max,Math.max(+e.target.min,v));if(k==='n')relayout();commit()};
+$('cover').onclick=()=>{S.zoom=1;S.x=S.y=0;commit()};
+$('contain').onclick=()=>{const p=pic(S.src),[W,H]=CROP,a=S.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),k=Math.min(W/(p.w*c+p.h*s),H/(p.w*s+p.h*c));S.zoom=Math.max(.2,k/Math.max(W/p.w,H/p.h));S.x=S.y=0;commit()};
+$('tools').onclick=e=>{const t=e.target.dataset.tool;if(t){ui.tool=t;sync();draw();store()}};
+$('letters').onclick=()=>{ui.letters=!ui.letters;sync();draw();store()};
+$('big').onclick=()=>{ui.big=!ui.big;sync();draw();store()};
+$('undo').onclick=()=>hop(past,future);$('redo').onclick=()=>hop(future,past);
+$('unedit').onclick=()=>{S.edits={};commit()};
+$('inks').onclick=e=>{const b=e.target.closest('[data-ink]');if(b){ui.ink=+b.dataset.ink;sync()}};
+const go=r=>{ui.cur=Math.max(2,Math.min(S.r,r));draw();store()};
+$('prev').onclick=()=>go(ui.cur-1);$('next').onclick=()=>go(ui.cur+1);
+$('list').onclick=e=>{const b=e.target.closest('[data-r]');if(b){ui.tool='follow';sync();go(+b.dataset.r);$('chart').scrollIntoView({block:'center'})}};
+addEventListener('keydown',e=>{
+ if(/^(INPUT|SELECT)$/.test(e.target.tagName)&&!/range|checkbox/.test(e.target.type))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?hop(future,past):hop(past,future)}
+});
+// palette
+$('pals').addEventListener('input',e=>{const p=pal(+e.target.closest('.pal').dataset.id);if(e.target.type==='color'){p.hex=e.target.value;render()}});
+$('pals').addEventListener('change',e=>{const p=pal(+e.target.closest('.pal').dataset.id),t=e.target;
+ if(t.type==='checkbox'){if(!t.checked&&S.pal.filter(q=>q.on).length<2){t.checked=true;return toast('Keep at least one colour ticked.')}p.on=t.checked}
+ else if(t.type==='color')p.hex=t.value;else p.name=t.value.trim()||p.name;commit()});
+$('pals').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;const id=+e.target.closest('.pal').dataset.id,rest=S.pal.filter(p=>p.id!==id);
+ if(!rest.some(p=>p.on))return toast('Keep at least one colour ticked.');S.pal=rest;if(S.bg===id)S.bg=rest.find(p=>p.on).id;for(const k in S.edits)if(S.edits[k]===id)delete S.edits[k];commit()});
+const nextId=()=>Math.max(0,...S.pal.map(p=>p.id))+1;
+$('add').append(el('option',{value:''},'Add a colour'),...SHOP.map(([n],i)=>el('option',{value:i},n)));
+$('add').onchange=e=>{if(e.target.value==='')return;const[name,hex]=SHOP[e.target.value];e.target.value='';if(S.pal.length>=16)return toast('16 colours is the most a chart can hold.');S.pal.push({id:nextId(),name,hex,on:true});commit()};
+$('suggest').onclick=()=>{const k=Math.max(2,S.pal.filter(p=>p.on).length),hx=suggest(k);if(!hx.length)return;const used=[];let id=nextId();
+ S.pal=hx.map(hex=>{const name=nameFor(hex,used);used.push(name);return{id:id++,name,hex,on:true}});S.edits={};S.bg=S.pal[0].id;commit();toast(`Replaced your colours with ${hx.length} from the picture. Undo brings yours back.`)};
+// pictures
+function usePic(src){S.src=src;S.zoom=1;S.rot=S.x=S.y=0;S.edits={};commit()}
+$('samples').append(...Object.keys(SAMPLES).map(n=>el('button',{onclick:()=>usePic(n)},n)));
+async function openFile(f){
+ if(!f)return;const u=URL.createObjectURL(f);
+ try{const im=new Image();im.src=u;await im.decode();const iw=im.naturalWidth||800,ih=im.naturalHeight||800,k=Math.min(1,1000/Math.max(iw,ih));
+  const c=el('canvas',{width:Math.max(1,Math.round(iw*k)),height:Math.max(1,Math.round(ih*k))}),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height).data;let clear=false;for(let i=3;i<d.length;i+=4)if(d[i]<250){clear=true;break}
+  const id='picture-'+Date.now();pics[id]={img:c,w:c.width,h:c.height,url:clear?c.toDataURL():c.toDataURL('image/jpeg',.85)};usePic(id);
+ }catch{toast('That file could not be opened as a picture. Try a JPG or PNG.')}finally{URL.revokeObjectURL(u)}
+}
+$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+addEventListener('paste',e=>{const f=[...e.clipboardData?.files||[]].find(f=>f.type.startsWith('image/'));if(f)openFile(f)});
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');openFile(e.dataTransfer.files[0])});
+// dragging
+function drag(cv,down,move,up){let p=null;cv.addEventListener('pointerdown',e=>{if(e.button)return;p=[e.clientX,e.clientY];try{cv.setPointerCapture(e.pointerId)}catch{}down?.(e)});
+ cv.addEventListener('pointermove',e=>{if(!p)return;const q=[e.clientX,e.clientY];move?.(e,q[0]-p[0],q[1]-p[1]);p=q});for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{if(p){p=null;up?.()}})}
+drag($('crop'),null,(e,dx,dy)=>{S.x=Math.max(-2,Math.min(2,S.x+dx/CROP[0]));S.y=Math.max(-2,Math.min(2,S.y+dy/CROP[1]));render()},commit);
+drag($('lighter'),null,(e,dx)=>{ui.turn=((ui.turn+dx*.7+540)%360)-180;$('turn').value=ui.turn;lighter()},store);
+$('turn').oninput=e=>{ui.turn=+e.target.value;lighter()};$('turn').onchange=store;
+function hit(e){const b=$('chart').getBoundingClientRect(),x=(e.clientX-b.left-CH.gx)/CH.cw,y=(e.clientY-b.top-CH.gy)/CH.ch,c=Math.floor(x);if(c<0||c>=S.n)return null;for(let r=1;r<=S.r;r++)if(has(r,c)&&y>=top(r)&&y<top(r)+1)return[r,c];return null}
+function dab(e){const h=hit(e);if(!h||G[h[0]][h[1]]===ui.ink)return;S.edits[h]=ui.ink;G[h[0]][h[1]]=ui.ink;chart();lighter()}
+drag($('chart'),e=>{if(ui.tool==='paint')dab(e)},e=>{if(ui.tool==='paint')dab(e)},()=>{if(ui.tool==='paint')commit()});
+$('chart').addEventListener('click',e=>{const h=hit(e);if(!h)return;
+ if(ui.tool==='follow')go(h[0]);
+ if(ui.tool==='fill'){const from=G[h[0]][h[1]];if(from===ui.ink)return;const q=[h];G[h[0]][h[1]]=ui.ink;while(q.length){const[r,c]=q.pop();S.edits[[r,c]]=ui.ink;for(const[a,b]of near(r,c))if(G[a][b]===from){G[a][b]=ui.ink;q.push([a,b])}}commit()}});
+// taking it away
+$('copy').onclick=async()=>{const m=counts(),t=[`Peyote stitch, ${S.shape}, ${S.n} beads around, ${S.r} rows, from the ${S.from} edge`,'',...S.pal.filter(p=>m[p.id]).map(p=>`${letter(p)} = ${p.name} (${p.hex}), ${m[p.id]} beads`),'',...rowNums().map(r=>`${rowName(r)}: ${text(r)}`)].join('\n');
+ try{await navigator.clipboard.writeText(t);toast('Rows copied.')}catch{toast('Copying was blocked by the browser.')}};
+function sheet(){
+ const[bw,bh]=BEADS[S.bead],cw=24,m=counts(),used=S.pal.filter(p=>m[p.id]),W=Math.max(620,S.n*cw+68),H=levels()*cw*bh/bw+34,rows=Math.ceil(used.length/2),c=el('canvas',{width:W*2,height:(H+rows*34+76)*2}),g=c.getContext('2d');
+ g.scale(2,2);g.fillStyle='#fff';g.fillRect(0,0,W,H+rows*34+76);g.save();g.translate((W-S.n*cw-68)/2,10);drawChart(g,cw,{letters:true,cur:0,ink:'#21142a',sun:'#ffd21f'});g.restore();
+ g.textAlign='left';g.fillStyle='#21142a';g.font='500 15px Rubik,sans-serif';g.fillText(`${S.n} beads around, ${S.r} rows. Start at the ${S.from}.`,34,H+34);
+ used.forEach((p,i)=>{const x=34+(i%2)*(W-68)/2,y=H+56+(i>>1)*34;bead(g,x,y,20,25,p.hex);g.fillStyle='#21142a';g.font='500 15px Rubik,sans-serif';g.fillText(`${letter(p)}  ${p.name}, ${m[p.id]}`,x+30,y+13)});
+ return c;
+}
+let saver=null;const framed=!!window.claude?.use;
+if(framed){$('png').hidden=true;window.claude.use('downloads').then(d=>{saver=d;$('png').hidden=!d}).catch(()=>{})}
+$('png').onclick=()=>sheet().toBlob(async b=>{const filename='lighter-bead-pattern.png';
+ if(framed){try{await saver.save({filename,data:b})}catch{toast('The image was not saved.')}return}
+ const u=URL.createObjectURL(b);el('a',{href:u,download:filename}).click();setTimeout(()=>URL.revokeObjectURL(u),5000)});
+
+/* ---------- start ---------- */
+const ro=new ResizeObserver(draw);ro.observe($('work'));ro.observe($('stage'));
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+async function start(d){
+ if(!d?.S)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(d?.S){S={...structuredClone(DEF),...d.S};ui={...ui,...d.ui};
+  if(d.data)try{const im=new Image();im.src=d.data;await im.decode();pics[S.src]={img:im,w:im.naturalWidth,h:im.naturalHeight,url:d.data}}catch{}
+  if(!pics[S.src]&&!SAMPLES[S.src])S.src='Cherries'}
+ last=compact();render();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,ui,data:pics[S.src]?.url||null}));
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
