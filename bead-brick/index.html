@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lighter bead pattern</title>
-<meta name="claude:search" content="Peyote stitch pattern maker for beaded lighter covers. Open a picture, choose a fixed set of bead colours, and it becomes a staggered bead chart with a rotating lighter preview, bead counts and row-by-row stringing instructions. Purple stage, yellow accents. Also known as a bead pattern generator or bead graph maker.">
+<meta name="claude:search" content="Peyote stitch pattern maker for beaded lighter covers. Open a picture, wrap it once around, mirror it or repeat it on both faces, choose a fixed set of bead colours, and it becomes a staggered bead chart with a rotating lighter preview, bead counts and row-by-row stringing instructions. Purple stage, yellow accents. Also known as a bead pattern generator or bead graph maker.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1220);--ink:light-dark(#21142a,#f4ecf7);--soft:light-dark(#66566f,#bba9c5);--line:light-dark(#d9cfde,#46354f);--field:light-dark(#f5f0f7,#291c30);--plum:#55306b;--sun:#ffd21f;--act:light-dark(#55306b,#ffd21f);--onact:light-dark(#fff,#21142a)}
@@ -36,6 +36,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #stage input{accent-color:var(--sun);max-width:280px}
 #work{padding:18px 16px}
 #tools{margin-bottom:12px}
+#map{display:grid;gap:10px;background:var(--field);border-radius:14px;padding:14px;margin-bottom:14px}
+#places{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+#places button{flex-direction:column;gap:6px;padding:10px 6px;font-size:14px;line-height:1.2}
+#places svg{width:64px;height:32px}
+#zl{display:flex;align-items:center;gap:10px;flex:1 1 170px}
 #tools button{padding:0 12px}
 #chartbox{overflow-x:auto}
 #chart{margin:auto;cursor:pointer}
@@ -61,7 +66,7 @@ label{display:block;font-size:15px}
 #list button{width:100%;height:100%;justify-content:flex-start;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;padding:8px 4px;font-size:15px;gap:12px}
 #list b{flex:0 0 62px}
 #list [aria-current=true]{background:var(--sun);color:#21142a}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#21142a;color:#fff;border:1px solid #a98abb;padding:12px 18px;border-radius:12px;max-width:90vw;z-index:9}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#21142a;color:#fff;border:1px solid #a98abb;padding:12px 18px;border-radius:12px;width:max-content;max-width:calc(100vw - 32px);z-index:9}
 body.drop{outline:6px solid var(--sun);outline-offset:-6px}
 @media(min-width:660px){
  main{grid-template-columns:minmax(210px,.6fr) minmax(0,1fr)}
@@ -92,8 +97,13 @@ body.drop{outline:6px solid var(--sun);outline-offset:-6px}
  </div></section>
 
  <section id="work" aria-label="Bead chart">
+  <div id="map">
+   <div id="places" class="row" role="group" aria-label="How the picture wraps the lighter"></div>
+   <div class="row" role="group" aria-label="Fit"><button id="cover">Fill the area</button><button id="contain">Show it all</button><button id="stretch">Stretch</button>
+   <label id="zl">Zoom<input type="range" id="zoom" min="0.2" max="5" step="0.01"></label></div>
+  </div>
   <div id="tools" class="row">
-   <button data-tool="follow">Follow rows</button><button data-tool="paint">Paint</button><button data-tool="fill">Fill</button>
+   <button data-tool="move">Move picture</button>   <button data-tool="follow">Follow rows</button><button data-tool="paint">Paint</button><button data-tool="fill">Fill colour</button>
    <button id="undo">Undo</button><button id="redo">Redo</button>
    <button id="letters">Letters</button><button id="big">Larger</button>
    <button id="unedit" hidden></button>
@@ -110,9 +120,7 @@ body.drop{outline:6px solid var(--sun);outline-offset:-6px}
  <div id="side">
   <section><h2>Picture</h2>
    <canvas id="crop" role="img" aria-label="Part of the picture used for the pattern. Drag to move it."></canvas>
-   <div class="row" style="margin-bottom:10px"><button id="cover">Fill the area</button><button id="contain">Show it all</button></div>
    <div class="two">
-    <label>Zoom<input type="range" id="zoom" min="0.2" max="5" step="0.01"></label>
     <label>Rotate<input type="range" id="rot" min="-180" max="180" step="1"></label>
     <label>Brightness<input type="range" id="bri" min="-0.4" max="0.4" step="0.01"></label>
     <label>Contrast<input type="range" id="con" min="0.4" max="2.5" step="0.01"></label>
@@ -120,7 +128,6 @@ body.drop{outline:6px solid var(--sun);outline-offset:-6px}
     <label>Tidy stray beads<input type="range" id="tidy" min="0" max="3" step="1"></label>
     <label>Style<select id="style"><option value="vote">Flat shapes</option><option value="mean">Blended</option><option value="dither">Speckled shading</option></select></label>
     <label>Match beads by<select id="match"><option value="colour">Colour</option><option value="tone">Light and dark</option></select></label>
-    <label>Place it on<select id="place"><option value="both">Front and back</option><option value="front">Front only</option><option value="wrap">All the way round</option></select></label>
     <label>Background bead<select id="bgc"></select></label>
    </div>
   </section>
@@ -156,7 +163,7 @@ const $=i=>document.getElementById(i), KEY='bead-brick-v1';
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const BEADS={8:[2.3,2.9],11:[1.6,2.2],d:[1.35,1.65],6:[3,4]}; // approx. mm along the hole, mm across
 const SHOP=[['Silver-lined yellow','#e3c414'],['Amethyst','#6b3f8c'],['Cream','#f6ecd2'],['Lighter red','#c81f2d'],['Black','#17141a'],['Leaf green','#3f8a3a'],['White','#ffffff'],['Orange','#f07b1d'],['Pink','#f08db0'],['Hot pink','#dd2f7c'],['Sky blue','#6db9e8'],['Cobalt','#2348b0'],['Navy','#1a2348'],['Turquoise','#1fa7a3'],['Mint','#a8dcc0'],['Olive','#77752a'],['Topaz','#b8772a'],['Brown','#5d3721'],['Peach','#f5bd98'],['Lilac','#b79ad6'],['Silver','#b4b6bb'],['Grey','#6c6c74'],['Gold','#b9923d'],['Burgundy','#6d1426']];
-const DEF={src:'Cherries',zoom:1,rot:0,x:0,y:0,bri:0,con:1,sat:1,tidy:1,style:'vote',match:'colour',place:'both',bg:1,n:26,r:40,shape:'tube',bead:'8',from:'bottom',dir:'r',
+const DEF={src:'Cherries',stretch:false,zoom:1,rot:0,x:0,y:0,bri:0,con:1,sat:1,tidy:1,style:'vote',match:'colour',place:'both',bg:1,n:26,r:40,shape:'tube',bead:'8',from:'bottom',dir:'r',
  pal:SHOP.slice(0,6).map(([name,hex],i)=>({id:i+1,name,hex,on:true})),edits:{}};
 let S=structuredClone(DEF), ui={tool:'follow',letters:false,big:false,cur:2,ink:4,turn:-14};
 let G=[], past=[], future=[], last='';
@@ -224,8 +231,8 @@ function pic(src){
 /* ---------- picture to beads ---------- */
 const regionCols=()=>S.place==='wrap'?S.n:Math.ceil(S.n/2);
 function paintPic(g,w,h){ // draws the placed picture into a w by h area; zoom 1 fills it
- const p=pic(S.src),a=S.rot*Math.PI/180,k=Math.max(w/p.w,h/p.h)*S.zoom;
- g.save();g.translate(w/2+S.x*w,h/2+S.y*h);g.rotate(a);g.imageSmoothingQuality='high';g.drawImage(p.img,-p.w*k/2,-p.h*k/2,p.w*k,p.h*k);g.restore();
+ const p=pic(S.src),a=S.rot*Math.PI/180,k=Math.max(w/p.w,h/p.h)*S.zoom,kx=S.stretch?w/p.w*S.zoom:k,ky=S.stretch?h/p.h*S.zoom:k;
+ g.save();g.translate(w/2+S.x*w,h/2+S.y*h);g.rotate(a);g.imageSmoothingQuality='high';g.drawImage(p.img,-p.w*kx/2,-p.h*ky/2,p.w*kx,p.h*ky);g.restore();
 }
 function regionPixels(){
  const[bw,bh]=BEADS[S.bead],sw=8,sh=2*Math.round(4*bh/bw),w=regionCols()*sw,h=Math.round(levels()*sh);
@@ -252,7 +259,7 @@ function build(){
  const err={},rows=[];for(let r=1;r<=S.r;r++)rows.push(r);rows.sort((a,b)=>top(a)-top(b));
  for(const r of rows)for(let c=0;c<S.n;c++){
   if(!has(r,c))continue;
-  let x=c;if(S.place==='front'&&c>=rc){G[r][c]=S.bg;continue}if(S.place==='both')x=c%rc;
+  let x=c;if(S.place==='front'&&c>=rc){G[r][c]=S.bg;continue}if(S.place==='both')x=c%rc;if(S.place==='mirror'&&c>=rc)x=S.n-1-c;
   const x0=x*P.sw,y0=Math.round(top(r)*P.sh),votes=on.map(()=>0),sum=[0,0,0];let n=0;
   for(let y=y0;y<Math.min(P.h,y0+P.sh);y++)for(let i=x0;i<x0+P.sw;i++){const v=labs[y*P.w+i];if(!v)continue;n++;if(S.style==='vote')votes[pickC(v)]++;else{sum[0]+=v[0];sum[1]+=v[1];sum[2]+=v[2]}}
   if(n<P.sw*P.sh/2){G[r][c]=S.bg;continue}
@@ -313,7 +320,7 @@ function chart(){
  const[bw,bh]=BEADS[S.bead],box=$('chartbox').clientWidth;let cw=Math.min(22,(box-68)/S.n);if(ui.big)cw=Math.max(24,cw*1.6);cw=Math.max(6,cw);
  const w=S.n*cw+68,h=levels()*cw*bh/bw+34,cv=$('chart');cv.style.width=w+'px';cv.style.height=h+'px';
  CH=drawChart(fit(cv,w,h),cw,{letters:ui.letters,cur:ui.tool==='follow'?ui.cur:0,ink:css(),sun:'#ffd21f'});
- cv.style.touchAction=ui.tool==='paint'?'none':'auto';
+ cv.style.touchAction=/paint|move/.test(ui.tool)?'none':'auto';cv.style.cursor=ui.tool==='move'?'move':'pointer';
 }
 function lighter(){ // stadium-shaped lighter; each bead is projected from its place on the outline
  const cv=$('lighter'),w=cv.clientWidth,h=cv.clientHeight,g=fit(cv,w,h),[bw,bh]=BEADS[S.bead],t=ui.turn*Math.PI/180;
@@ -367,18 +374,19 @@ function now(){
 function words(){$('list').replaceChildren(...rowNums().map(r=>{const b=el('button',{},el('b',{},r===2?'1–2':String(r)),el('span',{},text(r)));b.dataset.r=r;return el('li',{},b)}))}
 
 /* ---------- controls ---------- */
-const CTRL={zoom:1,rot:1,bri:1,con:1,sat:1,tidy:1,style:0,match:0,place:0,shape:0,bead:0,from:0,dir:0};
+const CTRL={zoom:1,rot:1,bri:1,con:1,sat:1,tidy:1,style:0,match:0,shape:0,bead:0,from:0,dir:0};
 const LAYOUT=['n','shape','from','dir'];
 function counts(){const m={};for(let r=1;r<=S.r;r++)for(let c=0;c<S.n;c++)if(has(r,c))m[G[r][c]]=(m[G[r][c]]||0)+1;return m}
 function sync(){
  for(const k in CTRL)if(document.activeElement!==$(k)||!CTRL[k])$(k).value=S[k];
+ for(const b of $('places').children)b.setAttribute('aria-pressed',b.dataset.place===S.place);$('stretch').setAttribute('aria-pressed',S.stretch);
  $('n').value=S.n;$('r').value=S.r;$('turn').value=ui.turn;
  $('bgc').replaceChildren(...S.pal.map(p=>el('option',{value:p.id,selected:p.id===S.bg},p.name)));
  for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===ui.tool);
  $('letters').setAttribute('aria-pressed',ui.letters);$('big').setAttribute('aria-pressed',ui.big);
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
  const ne=Object.keys(S.edits).length;$('unedit').hidden=!ne;$('unedit').textContent=`Clear ${ne} hand edit${ne===1?'':'s'}`;
- $('inks').hidden=ui.tool==='follow';if(!S.pal.some(p=>p.id===ui.ink))ui.ink=S.pal[0].id;
+ $('inks').hidden=!/paint|fill/.test(ui.tool);if(!S.pal.some(p=>p.id===ui.ink))ui.ink=S.pal[0].id;
  $('inks').replaceChildren(...S.pal.map(p=>{const b=el('button',{className:'ink',title:p.name,ariaLabel:'Use '+p.name},letter(p));b.style.background=p.hex;b.style.color=dark(p.hex)?'#fff':'#17101c';b.dataset.ink=p.id;b.setAttribute('aria-pressed',p.id===ui.ink);return b}));
  const m=counts();
  if(!$('pals').contains(document.activeElement)||$('pals').children.length!==S.pal.length)$('pals').replaceChildren(...S.pal.map(p=>{
@@ -405,8 +413,13 @@ for(const k in CTRL){
 }
 $('bgc').onchange=e=>{S.bg=+e.target.value;commit()};
 for(const k of['n','r'])$(k).onchange=e=>{const v=Math.round(+e.target.value)||DEF[k];S[k]=Math.min(+e.target.max,Math.max(+e.target.min,v));if(k==='n')relayout();commit()};
-$('cover').onclick=()=>{S.zoom=1;S.x=S.y=0;commit()};
-$('contain').onclick=()=>{const p=pic(S.src),[W,H]=CROP,a=S.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),k=Math.min(W/(p.w*c+p.h*s),H/(p.w*s+p.h*c));S.zoom=Math.max(.2,k/Math.max(W/p.w,H/p.h));S.x=S.y=0;commit()};
+$('cover').onclick=()=>{S.stretch=false;S.zoom=1;S.x=S.y=0;commit()};
+$('stretch').onclick=()=>{S.stretch=true;S.zoom=1;S.rot=S.x=S.y=0;commit()};
+// F on the icon shows the picture's direction on the front half and the back half
+const F='M0 0h12v4H4v4h6v4H4v8H0z',PLACES=[['wrap','Once around',`<path transform="translate(14 1) scale(3 1.5)" d="${F}"/>`],['both','Front and back',`<path transform="translate(10 6)" d="${F}"/><path transform="translate(42 6)" d="${F}"/>`],['mirror','Mirrored, no join',`<path transform="translate(10 6)" d="${F}"/><path transform="translate(54 6) scale(-1 1)" d="${F}"/>`],['front','Front only',`<path transform="translate(10 6)" d="${F}"/>`]];
+$('places').innerHTML=PLACES.map(([k,n,d])=>`<button data-place="${k}"><svg viewBox="0 0 64 32" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="62" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M32 1v30" stroke="currentColor" stroke-dasharray="2 3"/>${d}</svg>${n}</button>`).join('');
+$('places').onclick=e=>{const b=e.target.closest('[data-place]');if(b){S.place=b.dataset.place;$('toast').hidden=true;commit()}};
+$('contain').onclick=()=>{const p=pic(S.src),[W,H]=CROP,a=S.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),k=Math.min(W/(p.w*c+p.h*s),H/(p.w*s+p.h*c));S.stretch=false;S.zoom=Math.max(.2,k/Math.max(W/p.w,H/p.h));S.x=S.y=0;commit()};
 $('tools').onclick=e=>{const t=e.target.dataset.tool;if(t){ui.tool=t;sync();draw();store()}};
 $('letters').onclick=()=>{ui.letters=!ui.letters;sync();draw();store()};
 $('big').onclick=()=>{ui.big=!ui.big;sync();draw();store()};
@@ -433,14 +446,14 @@ $('add').onchange=e=>{if(e.target.value==='')return;const[name,hex]=SHOP[e.targe
 $('suggest').onclick=()=>{const k=Math.max(2,S.pal.filter(p=>p.on).length),hx=suggest(k);if(!hx.length)return;const used=[];let id=nextId();
  S.pal=hx.map(hex=>{const name=nameFor(hex,used);used.push(name);return{id:id++,name,hex,on:true}});S.edits={};S.bg=S.pal[0].id;commit();toast(`Replaced your colours with ${hx.length} from the picture. Undo brings yours back.`)};
 // pictures
-function usePic(src){S.src=src;S.zoom=1;S.rot=S.x=S.y=0;S.edits={};commit()}
+function usePic(src,place='both'){S.place=place;S.stretch=false;S.src=src;S.zoom=1;S.rot=S.x=S.y=0;S.edits={};commit()}
 $('samples').append(...Object.keys(SAMPLES).map(n=>el('button',{onclick:()=>usePic(n)},n)));
 async function openFile(f){
  if(!f)return;const u=URL.createObjectURL(f);
  try{const im=new Image();im.src=u;await im.decode();const iw=im.naturalWidth||800,ih=im.naturalHeight||800,k=Math.min(1,1000/Math.max(iw,ih));
   const c=el('canvas',{width:Math.max(1,Math.round(iw*k)),height:Math.max(1,Math.round(ih*k))}),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);
   const d=g.getImageData(0,0,c.width,c.height).data;let clear=false;for(let i=3;i<d.length;i+=4)if(d[i]<250){clear=true;break}
-  const id='picture-'+Date.now();pics[id]={img:c,w:c.width,h:c.height,url:clear?c.toDataURL():c.toDataURL('image/jpeg',.85)};usePic(id);
+  const id='picture-'+Date.now();pics[id]={img:c,w:c.width,h:c.height,url:clear?c.toDataURL():c.toDataURL('image/jpeg',.85)};const wide=c.width/c.height>.7;ui.tool='move';usePic(id,wide?'wrap':'both');toast(wide?'Wrapped once around the lighter. Drag it on the chart to move it.':'Placed on the front and back. Drag it on the chart to move it.');
  }catch{toast('That file could not be opened as a picture. Try a JPG or PNG.')}finally{URL.revokeObjectURL(u)}
 }
 $('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
@@ -456,7 +469,9 @@ drag($('lighter'),null,(e,dx)=>{ui.turn=((ui.turn+dx*.7+540)%360)-180;$('turn').
 $('turn').oninput=e=>{ui.turn=+e.target.value;lighter()};$('turn').onchange=store;
 function hit(e){const b=$('chart').getBoundingClientRect(),x=(e.clientX-b.left-CH.gx)/CH.cw,y=(e.clientY-b.top-CH.gy)/CH.ch,c=Math.floor(x);if(c<0||c>=S.n)return null;for(let r=1;r<=S.r;r++)if(has(r,c)&&y>=top(r)&&y<top(r)+1)return[r,c];return null}
 function dab(e){const h=hit(e);if(!h||G[h[0]][h[1]]===ui.ink)return;S.edits[h]=ui.ink;G[h[0]][h[1]]=ui.ink;chart();lighter()}
-drag($('chart'),e=>{if(ui.tool==='paint')dab(e)},e=>{if(ui.tool==='paint')dab(e)},()=>{if(ui.tool==='paint')commit()});
+let flip=1; // on the mirrored back the picture runs the other way, so a drag does too
+const shift=(dx,dy)=>{const lim=v=>Math.max(-2,Math.min(2,v));S.x=lim(S.x+flip*dx/(regionCols()*CH.cw));S.y=lim(S.y+dy/(levels()*CH.ch));render()};
+drag($('chart'),e=>{if(ui.tool==='paint')dab(e);flip=S.place==='mirror'&&(e.clientX-$('chart').getBoundingClientRect().left-CH.gx)/CH.cw>=regionCols()?-1:1},(e,dx,dy)=>{if(ui.tool==='paint')dab(e);if(ui.tool==='move')shift(dx,dy)},()=>{if(/paint|move/.test(ui.tool))commit()});
 $('chart').addEventListener('click',e=>{const h=hit(e);if(!h)return;
  if(ui.tool==='follow')go(h[0]);
  if(ui.tool==='fill'){const from=G[h[0]][h[1]];if(from===ui.ink)return;const q=[h];G[h[0]][h[1]]=ui.ink;while(q.length){const[r,c]=q.pop();S.edits[[r,c]]=ui.ink;for(const[a,b]of near(r,c))if(G[a][b]===from){G[a][b]=ui.ink;q.push([a,b])}}commit()}});
