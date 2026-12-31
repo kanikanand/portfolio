@@ -440,7 +440,7 @@ function sync(){
 const compact=()=>JSON.stringify(S);
 function store(){try{localStorage.setItem(KEY,JSON.stringify({S,ui,data:pics[S.src]?.url||null}))}catch{try{localStorage.setItem(KEY,JSON.stringify({S,ui}))}catch{}}}
 let raf=0;
-function draw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{chart();lighter();crop();now()})}
+function draw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(!G.length)return;chart();lighter();crop();now()})}
 function render(){ui.cur=Math.max(2,Math.min(S.r,ui.cur));build();sync();words();draw()}
 function commit(){const j=compact();if(j!==last){past.push(last);if(past.length>100)past.shift();future=[];last=j}render();store()}
 function hop(a,b){if(!a.length)return;b.push(last);last=a.pop();S=JSON.parse(last);document.activeElement?.blur?.();render();store()}
