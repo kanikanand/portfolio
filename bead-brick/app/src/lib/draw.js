@@ -14,7 +14,7 @@ export function drawChart(g, { rows, n, size, cw, bead, see, numbers, current = 
   g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = ink; g.font = '500 13px Rubik,sans-serif';
   g.fillText('Front', X + (n / 4) * cw, 11); g.fillText('Back', X + ((3 * n) / 4) * cw, 11);
   rows.forEach((r, l) => {
-    const row = rowOfLevel(l), y = Y + l * half; g.globalAlpha = current && row > current ? 0.32 : 1;
+    const row = rowOfLevel(l), y = Y + l * half; g.globalAlpha = current > 1 && row > current ? 0.5 : 1;
     r.forEach((id, i) => {
       const u = see(id), hex = bead(u).hex, x = X + colOf(l, i) * cw;
       g.fillStyle = hex; rr(g, x + 0.5, y + 0.5, cw - 1, ch - 1, cw * 0.32); g.fill(); g.strokeStyle = mix(hex, '#1d1324', 0.38); g.lineWidth = 0.9; g.stroke();
@@ -38,20 +38,19 @@ export function hitChart(x, y, { rows, n, size, cw }) {
   return null;
 }
 
-function glass(g, x, y, w, h, hex, finish, dim) { // a bead lying on its side: bright silver core, darker glass round it
+function flatBead(g, x, y, w, h, hex, finish, dim) { // one flat shape, darker as it turns away; silver-lined beads get a pale core
   if (w < 0.6) return;
-  const edge = mix(hex, '#150c1a', (finish === 'silver' ? 0.42 : finish === 'clear' ? 0.25 : 0.12) + dim * 0.42), core = mix(mix(hex, '#ffffff', finish === 'silver' ? 0.3 : 0.1), '#150c1a', dim * 0.45);
-  g.fillStyle = edge; rr(g, x, y, w, h, Math.min(w, h) * 0.42); g.fill();
-  g.fillStyle = core; rr(g, x + w * 0.13, y + h * (finish === 'silver' ? 0.27 : 0.16), w * 0.74, h * (finish === 'silver' ? 0.42 : 0.6), h * 0.16); g.fill();
-  if (finish !== 'matte') { g.fillStyle = `rgba(255,255,255,${0.5 * (1 - dim)})`; rr(g, x + w * 0.24, y + h * 0.33, w * 0.3, h * 0.1, h * 0.05); g.fill(); }
+  const face = mix(hex, '#150c1a', dim * 0.4); g.fillStyle = face; rr(g, x, y, w, h, Math.min(w, h) * 0.36); g.fill();
+  if (finish === 'matte' || finish === 'solid') return;
+  g.fillStyle = mix(face, '#ffffff', finish === 'silver' ? 0.3 : 0.14); rr(g, x + w * 0.2, y + h * 0.36, w * 0.6, h * 0.28, h * 0.12); g.fill();
 }
 /** The cover on its lighter, turned by `turn` degrees. 0 shows the front. */
 export function drawLighter(g, w, h, { rows, n, size, bead, see, turn, colour }) {
   const t = (turn * Math.PI) / 180, cs = Math.cos(t), sn = Math.sin(t), { w: bw, h: bh } = SIZES[size], scale = (n * bw) / AROUND, tall = coverTall(rows.length, size);
   const long = Math.max(LIGHTER.tall, tall), k = Math.min((h - 26) / (long + LIGHTER.hood), (w - 24) / (2 * (LIGHTER.flat / 2 + LIGHTER.r) * Math.max(1, scale) + 3.5)), X = w / 2, Y = (h - 10 - (long + LIGHTER.hood) * k) / 2, top = Y + LIGHTER.hood * k;
   // the lighter itself is slimmer than the cover: about 19 x 10.5 mm
-  const a = 4.3, r = 5.2, hw = (a * Math.abs(cs) + r) * k, side = (f) => { const q = g.createLinearGradient(X - hw, 0, X + hw, 0); f.forEach(([p, c]) => q.addColorStop(p, c)); return q; };
-  const plastic = side([[0, mix(colour, '#150c1a', 0.45)], [0.22, mix(colour, '#ffffff', 0.28)], [0.5, colour], [1, mix(colour, '#150c1a', 0.5)]]), metal = side([[0, '#6d6c70'], [0.25, '#efeeec'], [0.5, '#aaa9ab'], [0.78, '#dddcda'], [1, '#69686d']]);
+  const a = 4.3, r = 5.2, hw = (a * Math.abs(cs) + r) * k;
+  const plastic = colour, metal = '#c9c8cb';
   g.fillStyle = 'rgba(20,10,26,.35)'; g.beginPath(); g.ellipse(X + 6, top + long * k + 3, hw * 1.35, 7, 0, 0, 7); g.fill();
   g.fillStyle = plastic; rr(g, X - hw, top - 1, hw * 2, LIGHTER.tall * k, 4); g.fill();
   const cut = Math.max(-hw, Math.min(hw, (0.6 * cs + r * sn) * k)), left = cs >= 0, m = left ? [X - hw, X + cut] : [X + cut, X + hw], b = left ? [X + cut, X + hw] : [X - hw, X + cut];
@@ -64,5 +63,5 @@ export function drawLighter(g, w, h, { rows, n, size, bead, see, turn, colour })
   const px = (s) => { const o = outline(s, scale, 1.1); return [X + (o.x * cs + o.z * sn) * k, -o.nx * sn + o.nz * cs]; }, cols = [];
   for (let c = 0; c < n; c++) { const p = px((c - n / 4) * bw), q = px((c + 1 - n / 4) * bw), z = px((c + 0.5 - n / 4) * bw)[1]; if (z > 0.04 && q[0] > p[0]) cols.push([c, p[0], q[0], z]); }
   cols.sort((p, q) => p[3] - q[3]);
-  for (const [c, x0, x1, z] of cols) { g.fillStyle = '#1d1324'; g.fillRect(x0, top + ((c % 2) / 2 + 0.3) * bh * k, x1 - x0, ((rows.length - 1 - (c % 2)) >> 1) * bh * k); for (let l = c % 2; l < rows.length; l += 2) { const d = bead(see(rows[l][(c - (l % 2)) / 2])); glass(g, x0 + 0.3, top + (l / 2) * bh * k + 0.3, x1 - x0 - 0.6, bh * k - 0.6, d.hex, d.finish, 1 - z); } }
+  for (const [c, x0, x1, z] of cols) { g.fillStyle = '#1d1324'; g.fillRect(x0, top + ((c % 2) / 2 + 0.3) * bh * k, x1 - x0, ((rows.length - 1 - (c % 2)) >> 1) * bh * k); for (let l = c % 2; l < rows.length; l += 2) { const d = bead(see(rows[l][(c - (l % 2)) / 2])); flatBead(g, x0 + 0.3, top + (l / 2) * bh * k + 0.3, x1 - x0 - 0.6, bh * k - 0.6, d.hex, d.finish, 1 - z); } }
 }

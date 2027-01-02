@@ -28,11 +28,11 @@ export default function Picture(p) {
   const asPicture = (id) => { const c = getPicture(id), s = { kind: 'picture', img: id, ...PLACED, place: c.width / c.height > 0.7 ? 'around' : 'both' }; setAsk(null); setMsg(null); change((d) => convert(d, s, fitLevels(d.size))); };
   const shot = ask && pictures.get(ask);
   return (
-    <section>
+    <>
       <div className={'drop' + (src.kind === 'cover' && !ask ? '' : ' small')}><b>{ask || src.kind === 'photo' || src.kind === 'picture' ? 'Upload another photo' : 'Upload a photo'}</b><span>A beaded cover to copy, or any picture to turn into beads</span>
         <input type="file" id="file" accept="image/*,.heic,.heif" aria-label="Upload a photo" onChange={(e) => { const f = e.target.files[0]; open(f); setTimeout(() => { e.target.value = ''; }, 0); }} /></div>
       {msg && <p className={'status' + (msg.bad ? ' bad' : '')} role="status">{msg.t}</p>}
-      {ask && <div className="ask"><Shot canvas={shot} /><h2>What is in this photo?</h2>
+      {ask && <div className="ask"><Shot canvas={shot} /><h3>What is in this photo?</h3>
         <button className="choice main" onClick={() => asCover(ask)}><b>A beaded cover</b><span>Read its rows and colours so I can make it again</span></button>
         <button className="choice" onClick={() => asPicture(ask)}><b>Something else</b><span>Turn the picture into beads</span></button></div>}
       {!ask && src.kind === 'photo' && <Read {...p} />}
@@ -41,7 +41,7 @@ export default function Picture(p) {
       <div><h3>Or start from</h3><div className="row">
         <button aria-pressed={src.kind === 'cover'} onClick={() => { setAsk(null); setMsg(null); change((d) => ({ ...d, size: '8', n: 26, rows: coverRows(26), src: { kind: 'cover' } })); }}>My striped cover</button>
         <button aria-pressed={src.kind === 'plain'} onClick={() => { setAsk(null); setMsg(null); change((d) => ({ ...d, rows: Array.from({ length: d.rows.length }, () => new Array(d.n / 2).fill((d.box.find((b) => b.have) || d.box[0]).id)), src: { kind: 'plain' } })); }}>Blank</button></div></div>
-    </section>
+    </>
   );
 }
 function Shot({ canvas }) { const r = useRef(); useEffect(() => { const c = r.current; c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0); }, [canvas]); return <canvas ref={r} className="shot" role="img" aria-label="Your photo" />; }
@@ -58,11 +58,10 @@ function Read({ doc, change, bead, total, say }) {
   const tap = (id) => { const used = src.used.includes(id) ? src.used.filter((x) => x !== id) : [...src.used, id]; again({ used }); if (used.length === 1) say('Keep going: tap every colour you can see.'); };
   return (
     <>
-      <div><h2>Drag the corners to the edges of the beads</h2><Corners canvas={c} quad={src.quad} done={(quad) => again({ quad }, guessLevels(quad, c.width, c.height, doc.size))} /></div>
-      <div><h2>Tap the beads you used</h2><p className="note">This makes the reading much more accurate, because indoor light changes how colours look.</p><Inks label="Beads used in the photo" box={doc.box} bead={bead} value={src.used} set={tap} /></div>
+      <div><h3>Drag the corners to the edges of the beads</h3><Corners canvas={c} quad={src.quad} done={(quad) => again({ quad }, guessLevels(quad, c.width, c.height, doc.size))} /></div>
+      <div><h3>Tap the beads you used</h3><p className="note">This makes the reading much more accurate, because indoor light changes how colours look.</p><Inks label="Beads used in the photo" box={doc.box} bead={bead} value={src.used} set={tap} /></div>
       <Stepper label="Rows" hint="Tip: count the beads down one column and double it" value={total} min={4} max={118} set={(v) => again({}, v + 1)} />
       <Seg label="Kind of pattern" value={src.striped} set={(striped) => again({ striped })} options={[[true, 'Plain stripes'], [false, 'Has shapes']]} />
-      <Stripes doc={doc} change={change} bead={bead} />
     </>
   );
 }
@@ -78,14 +77,13 @@ function Corners({ canvas, quad, done }) {
   );
 }
 /** When every row is one colour, the pattern can be fixed as a short list. */
-function Stripes({ doc, change, bead }) {
-  if (!doc.rows.every((r) => r.every((x) => x === r[0]))) return null;
+export const isStriped = (rows) => rows.every((r) => r.every((x) => x === r[0]));
+export function Stripes({ doc, change, bead }) {
   const list = []; doc.rows.forEach((r) => { const e = list.at(-1); if (e && e[0] === r[0]) e[1]++; else list.push([r[0], 1]); });
   const set = (next) => change((d) => { const rows = next.flatMap(([id, k]) => Array.from({ length: k }, () => new Array(d.n / 2).fill(id))); return rows.length < 5 || rows.length > 119 ? d : { ...d, rows }; });
   return (
-    <div><h2>Stripes found, top to bottom</h2><p className="note">Compare with your cover and fix anything that is off.</p>
-      <ol className="stripes">{list.map(([id, k], i) => <li key={i}><Chip b={bead(id)} /><select aria-label={`Colour of stripe ${i + 1}`} value={id} onChange={(e) => set(list.map((x, j) => (j === i ? [+e.target.value, k] : x)))}>{doc.box.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <button aria-label={`Fewer rows in stripe ${i + 1}`} onClick={() => set(list.flatMap((x, j) => (j !== i ? [x] : k > 1 ? [[id, k - 1]] : [])))}>−</button><output>{rowsOf(k + 1) - (i === 0 && k > 1 ? 1 : 0)}</output><button aria-label={`More rows in stripe ${i + 1}`} onClick={() => set(list.map((x, j) => (j === i ? [id, k + 1] : x)))}>+</button></li>)}</ol></div>
+    <ol className="stripes">{list.map(([id, k], i) => <li key={i}><Chip b={bead(id)} /><select aria-label={`Colour of stripe ${i + 1}`} value={id} onChange={(e) => set(list.map((x, j) => (j === i ? [+e.target.value, k] : x)))}>{doc.box.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        <button aria-label={`Fewer rows in stripe ${i + 1}`} onClick={() => set(list.flatMap((x, j) => (j !== i ? [x] : k > 1 ? [[id, k - 1]] : [])))}>−</button><output>{rowsOf(k + 1) - (i === 0 && k > 1 ? 1 : 0)}</output><button aria-label={`More rows in stripe ${i + 1}`} onClick={() => set(list.map((x, j) => (j === i ? [id, k + 1] : x)))}>+</button></li>)}</ol>
   );
 }
 
@@ -102,7 +100,7 @@ function Place({ doc, change }) {
   const lim = (v) => Math.max(-2, Math.min(2, v));
   return (
     <>
-      <div><h2>Drag the picture into the frame</h2><div ref={wrap}><canvas ref={cv} className="crop" role="img" aria-label="Your picture, with a frame around the part that becomes beads" style={{ touchAction: 'none' }}
+      <div><h3>Drag the picture into the frame</h3><div ref={wrap}><canvas ref={cv} className="crop" role="img" aria-label="Your picture, with a frame around the part that becomes beads" style={{ touchAction: 'none' }}
         onPointerDown={(e) => { last.current = [e.clientX, e.clientY]; try { cv.current.setPointerCapture(e.pointerId); } catch { /* fine */ } }}
         onPointerMove={(e) => { if (!last.current) return; const [x, y] = last.current; last.current = [e.clientX, e.clientY]; const dx = (e.clientX - x) / frame.current[0], dy = (e.clientY - y) / frame.current[1]; change((d) => convert(d, { ...d.src, x: lim(d.src.x + dx), y: lim(d.src.y + dy) }, d.rows.length), 'move'); }}
         onPointerUp={() => { last.current = null; }} onPointerCancel={() => { last.current = null; }} /></div></div>

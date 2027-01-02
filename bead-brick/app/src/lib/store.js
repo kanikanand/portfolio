@@ -18,7 +18,10 @@ export function useDesign(hot) {
   return { doc: s.now, change, undo, redo, canUndo: !!s.past.length, canRedo: !!s.next.length };
 }
 export function useSave(doc, ui) {
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ doc, ui })); } catch { /* private mode or full */ } }, 250); return () => clearTimeout(t); }, [doc, ui]);
+  const now = useRef(); now.current = { doc, ui };
+  const keep = useCallback(() => { try { localStorage.setItem(KEY, JSON.stringify(now.current)); } catch { /* private mode or full */ } }, []);
+  useEffect(() => { const t = setTimeout(keep, 250); return () => clearTimeout(t); }, [doc, ui, keep]);
+  useEffect(() => { addEventListener('pagehide', keep); return () => removeEventListener('pagehide', keep); }, [keep]);
 }
 export function savePicture(id, url) { try { localStorage.setItem(PIC, JSON.stringify({ id, url })); } catch { /* too big to keep */ } }
 const toCanvas = (im, max = 1400) => {
