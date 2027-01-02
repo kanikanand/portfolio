@@ -13,4 +13,4 @@ export function lab(r, g, b) {
 export const hexLab = (h) => lab(...rgb(h).map(linear));
 export const dist = (p, q, wL = 1, wC = 1) => wL * (p[0] - q[0]) ** 2 + wC * ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
 export const mix = (h, to, k) => { const a = rgb(h), b = rgb(to); return toHex(a.map((v, i) => v + (b[i] - v) * k)); };
-export const textOn = (h) => (hexLab(h)[0] < 0.64 ? '#ffffff' : '#1d1324');
+export const textOn = (h) => (hexLab(h)[0] < 0.64 ? '#ffffff' : '#1a1a1a');

@@ -3,12 +3,12 @@ import { mix, rgb, textOn } from './color.js';
 import { SIZES, colOf, count, inWords, rowOfLevel, rowsOf } from './weave.js';
 import { drawLighter, prepare } from './draw.js';
 
-const INK = [29, 19, 36], GREY = [105, 92, 112];
+const INK = [26, 26, 26], GREY = [95, 95, 95];
 /** A4: the chart with its colour key, then what to gather and how to stitch, then every row in words with tick boxes. */
 export function makePdf({ rows, n, size, box, bead, see, colour }) {
   const d = new jsPDF({ unit: 'mm', format: 'a4', compress: true }), m = count(rows, see), used = box.filter((b) => m[b.id]), total = rowsOf(rows.length);
   const t = (s, x, y, pt = 10, bold = false, c = INK, o) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(pt); d.setTextColor(...c); d.text(s, x, y, o); };
-  const chip = (b, x, y, w = 6, h = 7) => { d.setFillColor(...rgb(b.hex)); d.setDrawColor(...rgb(mix(b.hex, '#1d1324', 0.4))); d.setLineWidth(0.2); d.roundedRect(x, y, w, h, 1.5, 1.5, 'FD'); t(String(bead(b.id).no), x + w / 2, y + h / 2 + 1.25, 9, true, rgb(textOn(b.hex)), { align: 'center' }); };
+  const chip = (b, x, y, w = 6, h = 7) => { d.setFillColor(...rgb(b.hex)); d.setDrawColor(...rgb(mix(b.hex, '#1a1a1a', 0.4))); d.setLineWidth(0.2); d.roundedRect(x, y, w, h, 1.5, 1.5, 'FD'); t(String(bead(b.id).no), x + w / 2, y + h / 2 + 1.25, 9, true, rgb(textOn(b.hex)), { align: 'center' }); };
 
   t('Lighter bead pattern', 15, 17, 20, true); t(`${total} rows. Row 1 is a ring of ${n} beads; every other row adds ${n / 2}.`, 15, 24, 10.5, false, GREY);
   const ratio = SIZES[size].h / SIZES[size].w, keyRows = Math.ceil(used.length / 4), room = 297 - 36 - 16 - keyRows * 9.5, cw = Math.min(170 / n, room / (((rows.length + 1) / 2) * ratio)), ch = cw * ratio, X = 15 + 8 + (172 - n * cw) / 2, Y = 36;
@@ -16,7 +16,7 @@ export function makePdf({ rows, n, size, box, bead, see, colour }) {
   d.setLineWidth(0.12);
   rows.forEach((r, l) => {
     const y = Y + (l * ch) / 2, row = rowOfLevel(l);
-    r.forEach((id, i) => { const b = bead(see(id)), x = X + colOf(l, i) * cw; d.setFillColor(...rgb(b.hex)); d.setDrawColor(...rgb(mix(b.hex, '#1d1324', 0.45))); d.roundedRect(x + 0.1, y + 0.1, cw - 0.2, ch - 0.2, cw * 0.28, cw * 0.28, 'FD'); t(String(b.no), x + cw / 2, y + ch / 2 + cw * 0.17, Math.min(9, cw * 1.35), false, rgb(textOn(b.hex)), { align: 'center' }); });
+    r.forEach((id, i) => { const b = bead(see(id)), x = X + colOf(l, i) * cw; d.setFillColor(...rgb(b.hex)); d.setDrawColor(...rgb(mix(b.hex, '#1a1a1a', 0.45))); d.roundedRect(x + 0.1, y + 0.1, cw - 0.2, ch - 0.2, cw * 0.28, cw * 0.28, 'FD'); t(String(b.no), x + cw / 2, y + ch / 2 + cw * 0.17, Math.min(9, cw * 1.35), false, rgb(textOn(b.hex)), { align: 'center' }); });
     if (l > 0 && (ch / 2 > 2.9 || row === 1 || row % 2 === 0)) t(String(row), X - 2, y + ch / 2 + 1, Math.min(8, ch * 1.3), false, INK, { align: 'right' });
   });
   const KY = Y + ((rows.length + 1) / 2) * ch + 7;

@@ -72,7 +72,7 @@ function Corners({ canvas, quad, done }) {
   const key = (e, i) => { const s = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!s) return; e.preventDefault(); done(q.map((x, k) => (k === i ? [x[0] + s[0] * 0.005, x[1] + s[1] * 0.005] : x))); };
   return (
     <div className="corners" ref={box} onPointerMove={move} onPointerUp={end} onPointerCancel={end}><Shot canvas={canvas} />
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H100V100H0Z M${q.map((p) => p.map((v) => v * 100).join(' ')).join(' L')}Z`} fillRule="evenodd" fill="#1d1324" opacity=".5" /><path d={`M${q.map((p) => p.map((v) => v * 100).join(' ')).join(' L')}Z`} fill="none" stroke="#ffd21f" strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></svg>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H100V100H0Z M${q.map((p) => p.map((v) => v * 100).join(' ')).join(' L')}Z`} fillRule="evenodd" fill="#1a1a1a" opacity=".5" /><path d={`M${q.map((p) => p.map((v) => v * 100).join(' ')).join(' L')}Z`} fill="none" stroke="#ffffff" strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></svg>
       {q.map((p, i) => <button key={i} aria-label={['Top left', 'Top right', 'Bottom right', 'Bottom left'][i] + ' corner. Use arrow keys to move.'} style={{ left: p[0] * 100 + '%', top: p[1] * 100 + '%' }} onKeyDown={(e) => key(e, i)} onPointerDown={(e) => { hold.current = i; box.current.setPointerCapture(e.pointerId); }} />)}</div>
   );
 }
@@ -94,7 +94,7 @@ function Place({ doc, change }) {
   const { src } = doc, c = getPicture(src.img), set = (patch, tag) => change((d) => convert(d, { ...d.src, ...patch }, d.rows.length), tag), wrap = useRef(), cv = useRef(), size = useSize(wrap), last = useRef(null), frame = useRef([1, 1]);
   useEffect(() => {
     if (!c || size.w < 60) return; const w = size.w, h = 250, { w: bw, h: bh } = SIZES[doc.size], as = (areaCols(src, doc.n) * bw) / (((doc.rows.length + 1) / 2) * bh); let H = h - 20, W = H * as; if (W > w - 20) { W = w - 20; H = W / as; } frame.current = [W, H];
-    const g = prepare(cv.current, w, h), x = (w - W) / 2, y = (h - H) / 2; g.save(); g.translate(x, y); g.globalAlpha = 0.25; place(g, c, src, W, H); g.globalAlpha = 1; g.beginPath(); g.rect(0, 0, W, H); g.clip(); place(g, c, src, W, H); g.restore(); g.strokeStyle = '#1d1324'; g.lineWidth = 5; g.strokeRect(x, y, W, H); g.strokeStyle = '#ffd21f'; g.lineWidth = 2.5; g.strokeRect(x, y, W, H);
+    const g = prepare(cv.current, w, h), x = (w - W) / 2, y = (h - H) / 2; g.save(); g.translate(x, y); g.globalAlpha = 0.25; place(g, c, src, W, H); g.globalAlpha = 1; g.beginPath(); g.rect(0, 0, W, H); g.clip(); place(g, c, src, W, H); g.restore(); g.strokeStyle = '#1a1a1a'; g.lineWidth = 5; g.strokeRect(x, y, W, H); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.strokeRect(x, y, W, H);
   });
   if (!c) return <p className="status">The picture itself was not kept in this browser. Your pattern is safe; upload the picture again to move or resize it.</p>;
   const lim = (v) => Math.max(-2, Math.min(2, v));

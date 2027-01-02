@@ -59,8 +59,8 @@ export default function App({ saved }) {
         <p className="note read">The number on a bead is its colour. The number at the side is the row. Start at the top.</p>
       </>) },
     words: { title: 'Every row in words', body: <Words {...ctx} /> },
-    now: { title: 'Stitch this row', look: 'sunny', body: <Now {...ctx} /> },
-    lighter: { title: 'On the lighter', look: 'plum', body: <Lighter {...ctx} /> },
+    now: { title: 'Stitch this row', look: 'strong', body: <Now {...ctx} /> },
+    lighter: { title: 'On the lighter', body: <Lighter {...ctx} /> },
     stripes: isStriped(doc.rows) && { title: 'Stripes', aside: 'top to bottom', body: <Stripes {...ctx} /> },
     need: { title: 'Beads to gather', body: <Need {...ctx} /> },
   };
@@ -70,7 +70,7 @@ export default function App({ saved }) {
       <header>
         <h1>Lighter bead pattern</h1>
         <div className="row">{!!changed && <button className="reset" onClick={() => put({ layout: HOME, closed: [] })}>Reset cards</button>}<button onClick={d.undo} disabled={!d.canUndo}>Undo</button><button onClick={d.redo} disabled={!d.canRedo}>Redo</button>
-          <button className="sun" onClick={download} disabled={pdf === 'busy'}>{pdf === 'busy' ? 'Making PDF…' : 'Download PDF'}</button></div>
+          <button className="main" onClick={download} disabled={pdf === 'busy'}>{pdf === 'busy' ? 'Making PDF…' : 'Download PDF'}</button></div>
       </header>
       <Board cards={cards} layout={ui.layout} setLayout={(layout) => put({ layout })} closed={ui.closed} setClosed={(closed) => put({ closed })} />
       {note && <div id="toast" role="status">{note}</div>}
